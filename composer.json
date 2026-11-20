@@ -2,7 +2,9 @@
     "name": "radioclub/album",
     "type": "project",
     "require": {
-        "php": "^8.3"
+        "php": "^8.3",
+        "illuminate/database": "^13.43",
+        "illuminate/events": "^13.43"
     },
     "autoload": {
         "psr-4": {

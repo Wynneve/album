@@ -34,7 +34,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 COPY composer.json composer.lock ./
 
-# Install dependencies
+# Install dependenciesls
 RUN mkdir -p /var/www/vendor \
     && chown -R www-data:www-data /var/www \
     && su -s /bin/sh www-data -c \
