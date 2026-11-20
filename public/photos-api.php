@@ -1,0 +1,386 @@
+<?php
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+use App\Models\Album;
+use App\Models\Caption;
+use App\Models\Photo;
+use App\Models\User;
+use App\Services\PhotoStorage;
+use Illuminate\Database\QueryException;
+
+global $USER;
+
+$respond = static function (array $payload, int $status = 200): never {
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(
+        $payload,
+        JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+    );
+    exit;
+};
+
+$apiAction = $_GET['api'] ?? null;
+if(empty($USER)) {
+    if($apiAction !== null) {
+        $respond(['error' => 'Необходимо войти в аккаунт.'], 401);
+    }
+
+    header('Location: /login.php');
+    exit;
+}
+
+$userId = (int) $USER->id;
+$allowedFonts = ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Courier New'];
+
+$readId = static function ($value) use ($respond): int {
+    if(!is_string($value) && !is_int($value)) {
+        $respond(['error' => 'Некорректный идентификатор.'], 400);
+    }
+
+    $id = filter_var($value, FILTER_VALIDATE_INT);
+    if($id === false || $id < 1) {
+        $respond(['error' => 'Некорректный идентификатор.'], 400);
+    }
+
+    return $id;
+};
+
+$displayName = static function (?User $user): string {
+    if(!$user) {
+        return '';
+    }
+
+    $name = trim((string) $user->name);
+    return $name !== '' ? $name : (string) $user->callsign;
+};
+
+$serializePhoto = static function (Photo $photo) use ($displayName, $userId): array {
+    $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId): array {
+        return [
+            'id' => (int) $caption->id,
+            'text' => (string) $caption->text,
+            'font' => $caption->font ?: 'Arial',
+            'size' => (int) ($caption->size ?: 24),
+            'position_x' => $caption->position_x === null ? null : (int) $caption->position_x,
+            'position_y' => $caption->position_y === null ? null : (int) $caption->position_y,
+            'writer' => $displayName($caption->writer),
+            'can_edit' => (int) $caption->writer_id === $userId,
+        ];
+    })->values()->all();
+
+    $albums = $photo->albums
+        ->filter(static fn (Album $album): bool => $album->is_public || (int) $album->author_id === $userId)
+        ->map(static fn (Album $album): array => [
+            'topic' => (string) $album->topic,
+            'hash' => (string) $album->hash,
+        ])
+        ->values()
+        ->all();
+
+    return [
+        'id' => (int) $photo->id,
+        'file_url' => PhotoStorage::url((int) $photo->id),
+        'is_public' => (bool) $photo->is_public,
+        'is_mine' => (int) $photo->uploader_id === $userId,
+        'uploader' => $displayName($photo->uploader),
+        'captions' => $captions,
+        'albums' => $albums,
+    ];
+};
+
+$findVisiblePhoto = static function (int $photoId) use ($respond, $userId): Photo {
+    $photo = Photo::find($photoId);
+    if(!$photo || (!$photo->is_public && (int) $photo->uploader_id !== $userId)) {
+        $respond(['error' => 'Фотография не найдена.'], 404);
+    }
+
+    return $photo;
+};
+
+$findOwnedPhoto = static function (int $photoId) use ($respond, $userId): Photo {
+    $photo = Photo::find($photoId);
+    if(!$photo) {
+        $respond(['error' => 'Фотография не найдена.'], 404);
+    }
+    if((int) $photo->uploader_id !== $userId) {
+        $respond(['error' => 'Недостаточно прав для этой фотографии.'], 403);
+    }
+
+    return $photo;
+};
+
+$readCaptionFields = static function () use ($allowedFonts, $respond): array {
+    $text = $_POST['text'] ?? null;
+    $font = $_POST['font'] ?? null;
+    $size = filter_var($_POST['size'] ?? null, FILTER_VALIDATE_INT);
+
+    if(!is_string($text) || !is_string($font)) {
+        $respond(['error' => 'Некорректные данные подписи.'], 400);
+    }
+
+    $text = trim($text);
+    if($text === '' || strlen($text) > 16000) {
+        $respond(['error' => 'Текст подписи должен содержать от 1 до 4000 символов.'], 400);
+    }
+    if(!in_array($font, $allowedFonts, true)) {
+        $respond(['error' => 'Выберите шрифт из списка.'], 400);
+    }
+    if($size === false || $size < 8 || $size > 96) {
+        $respond(['error' => 'Размер шрифта должен быть от 8 до 96.'], 400);
+    }
+
+    return ['text' => $text, 'font' => $font, 'size' => $size];
+};
+
+if($apiAction !== null) {
+    if(!is_string($apiAction)) {
+        $respond(['error' => 'Некорректный запрос.'], 400);
+    }
+
+    if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'list') {
+        $search = $_GET['q'] ?? '';
+        $mine = $_GET['mine'] ?? '0';
+        $page = filter_var($_GET['page'] ?? '1', FILTER_VALIDATE_INT);
+
+        if(!is_string($search) || strlen($search) > 500 || !is_string($mine) || !in_array($mine, ['0', '1'], true)) {
+            $respond(['error' => 'Некорректные параметры поиска.'], 400);
+        }
+        if($page === false || $page < 1) {
+            $respond(['error' => 'Некорректный номер страницы.'], 400);
+        }
+
+        $query = Photo::query()
+            ->with('uploader:id,callsign,name')
+            ->where(static function ($visibility) use ($userId): void {
+                $visibility->where('is_public', true)->orWhere('uploader_id', $userId);
+            });
+
+        if($mine === '1') {
+            $query->where('uploader_id', $userId);
+        }
+
+        $search = trim($search);
+        if($search !== '') {
+            $pattern = '%' . $search . '%';
+            $query->where(static function ($matching) use ($pattern, $userId): void {
+                $matching
+                    ->whereHas('captions', static function ($captions) use ($pattern): void {
+                        $captions
+                            ->where('text', 'like', $pattern)
+                            ->orWhereHas('writer', static function ($writer) use ($pattern): void {
+                                $writer->where('callsign', 'like', $pattern)
+                                    ->orWhere('name', 'like', $pattern);
+                            });
+                    })
+                    ->orWhereHas('uploader', static function ($uploader) use ($pattern): void {
+                        $uploader->where('callsign', 'like', $pattern)
+                            ->orWhere('name', 'like', $pattern);
+                    })
+                    ->orWhereHas('albums', static function ($albums) use ($pattern, $userId): void {
+                        $albums->where('topic', 'like', $pattern)
+                            ->where(static function ($visibility) use ($userId): void {
+                                $visibility->where('is_public', true)
+                                    ->orWhere('author_id', $userId);
+                            });
+                    });
+            });
+        }
+
+        $pageSize = 24;
+        $photos = $query->orderByDesc('id')->forPage($page, $pageSize + 1)->get();
+        $hasMore = $photos->count() > $pageSize;
+        $items = $photos->take($pageSize)->map(static fn ($photo): array => [
+            'id' => (int) $photo->id,
+            'file_url' => PhotoStorage::url((int) $photo->id),
+            'uploader' => $displayName($photo->uploader),
+            'is_mine' => (int) $photo->uploader_id === $userId,
+        ])->values()->all();
+
+        $respond(['photos' => $items, 'page' => $page, 'has_more' => $hasMore]);
+    }
+
+    if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'details') {
+        $photoId = $readId($_GET['id'] ?? null);
+        $photo = Photo::with([
+            'uploader:id,callsign,name',
+            'captions.writer:id,callsign,name',
+            'albums:id,topic,author_id,is_public,hash',
+        ])->find($photoId);
+
+        if(!$photo || (!$photo->is_public && (int) $photo->uploader_id !== $userId)) {
+            $respond(['error' => 'Фотография не найдена.'], 404);
+        }
+
+        $respond($serializePhoto($photo));
+    }
+
+    if($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $action = $_POST['action'] ?? null;
+        if(!is_string($action)) {
+            $respond(['error' => 'Не указано действие.'], 400);
+        }
+
+        if($action === 'upload') {
+            $file = $_FILES['photo'] ?? null;
+            if(!is_array($file) || !isset($file['error'], $file['size'], $file['tmp_name'])
+                || !is_int($file['error']) || !is_int($file['size']) || !is_string($file['tmp_name'])) {
+                $respond(['error' => 'Не удалось получить файл.'], 400);
+            }
+            if($file['error'] !== UPLOAD_ERR_OK) {
+                $status = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 413 : 400;
+                $respond(['error' => 'Не удалось загрузить файл. Максимальный размер — 32 МБ.'], $status);
+            }
+            if($file['size'] < 1) {
+                $respond(['error' => 'Файл пустой.'], 400);
+            }
+            if($file['size'] > 32 * 1024 * 1024) {
+                $respond(['error' => 'Максимальный размер файла — 32 МБ.'], 413);
+            }
+            if(!is_uploaded_file($file['tmp_name'])) {
+                $respond(['error' => 'Некорректный загруженный файл.'], 400);
+            }
+
+            $imageInfo = @getimagesize($file['tmp_name']);
+            $extensions = [
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/gif' => 'gif',
+                'image/webp' => 'webp',
+            ];
+            $mime = is_array($imageInfo) ? ($imageInfo['mime'] ?? '') : '';
+            if(!isset($extensions[$mime])) {
+                $respond(['error' => 'Поддерживаются только JPEG, PNG, GIF и WebP.'], 415);
+            }
+            if($imageInfo[0] * $imageInfo[1] > 50000000) {
+                $respond(['error' => 'Поддерживаются JPEG, PNG, GIF и WebP размером до 50 мегапикселей.'], 415);
+            }
+
+            $hash = hash_file('sha256', $file['tmp_name']);
+            if(!is_string($hash)) {
+                $respond(['error' => 'Не удалось проверить файл.'], 500);
+            }
+            if(Photo::where('hash', $hash)->exists()) {
+                $respond(['error' => 'Такая фотография уже загружена.'], 409);
+            }
+
+            $directory = PhotoStorage::directory();
+            if(!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+                $respond(['error' => 'Не удалось подготовить папку для фотографий.'], 500);
+            }
+
+            $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+            $destination = $directory . DIRECTORY_SEPARATOR . $filename;
+            if(!@move_uploaded_file($file['tmp_name'], $destination)) {
+                $respond(['error' => 'Не удалось сохранить фотографию.'], 500);
+            }
+
+            try {
+                $photo = Photo::create([
+                    'file' => $filename,
+                    'uploader_id' => $userId,
+                    'hash' => $hash,
+                    'is_public' => true,
+                ]);
+            } catch(QueryException $exception) {
+                PhotoStorage::delete($filename);
+                if((int) ($exception->errorInfo[1] ?? 0) === 1062) {
+                    $respond(['error' => 'Такая фотография уже загружена.'], 409);
+                }
+
+                throw $exception;
+            }
+
+            $respond(['id' => (int) $photo->id], 201);
+        }
+
+        if($action === 'update_photo') {
+            $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
+            $isPublic = $_POST['is_public'] ?? null;
+            if(!is_string($isPublic) || !in_array($isPublic, ['0', '1'], true)) {
+                $respond(['error' => 'Некорректное значение видимости.'], 400);
+            }
+
+            $photo->is_public = $isPublic === '1';
+            $photo->save();
+            $respond(['is_public' => (bool) $photo->is_public]);
+        }
+
+        if($action === 'delete_photo') {
+            $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
+            $file = (string) $photo->file;
+            $photo->delete();
+            PhotoStorage::delete($file);
+            $respond(['deleted' => true]);
+        }
+
+        if($action === 'add_caption') {
+            $photo = $findVisiblePhoto($readId($_POST['photo_id'] ?? null));
+            $fields = $readCaptionFields();
+            $caption = Caption::create($fields + [
+                'photo_id' => $photo->id,
+                'writer_id' => $userId,
+            ]);
+            $respond(['id' => (int) $caption->id], 201);
+        }
+
+        if($action === 'update_caption') {
+            $caption = Caption::find($readId($_POST['caption_id'] ?? null));
+            if(!$caption) {
+                $respond(['error' => 'Подпись не найдена.'], 404);
+            }
+            if((int) $caption->writer_id !== $userId) {
+                $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
+            }
+            $findVisiblePhoto((int) $caption->photo_id);
+
+            $caption->fill($readCaptionFields());
+            $caption->save();
+            $respond(['updated' => true]);
+        }
+
+        if($action === 'set_position') {
+            $caption = Caption::find($readId($_POST['caption_id'] ?? null));
+            if(!$caption) {
+                $respond(['error' => 'Подпись не найдена.'], 404);
+            }
+            if((int) $caption->writer_id !== $userId) {
+                $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
+            }
+            $findVisiblePhoto((int) $caption->photo_id);
+
+            $x = filter_var($_POST['x'] ?? null, FILTER_VALIDATE_INT);
+            $y = filter_var($_POST['y'] ?? null, FILTER_VALIDATE_INT);
+            if($x === false || $y === false || $x < 0 || $y < 0 || $x > 50000000 || $y > 50000000) {
+                $respond(['error' => 'Некорректное положение подписи.'], 400);
+            }
+
+            $caption->position_x = $x;
+            $caption->position_y = $y;
+            $caption->save();
+            $respond(['updated' => true]);
+        }
+
+        if($action === 'delete_caption') {
+            $caption = Caption::find($readId($_POST['caption_id'] ?? null));
+            if(!$caption) {
+                $respond(['error' => 'Подпись не найдена.'], 404);
+            }
+            if((int) $caption->writer_id !== $userId) {
+                $respond(['error' => 'Недостаточно прав для удаления подписи.'], 403);
+            }
+            $findVisiblePhoto((int) $caption->photo_id);
+
+            $caption->delete();
+            $respond(['deleted' => true]);
+        }
+
+        $respond(['error' => 'Неизвестное действие.'], 400);
+    }
+
+    header('Allow: GET, POST');
+    $respond(['error' => 'Метод не поддерживается.'], 405);
+}
+
+http_response_code(400);
+echo 'Bad Request';

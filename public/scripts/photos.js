@@ -1,0 +1,559 @@
+(() => {
+    const searchForm = document.getElementById('photo-search-form');
+    const searchInput = document.getElementById('photo-search');
+    const onlyMineInput = document.getElementById('photo-only-mine');
+    const uploadInput = document.getElementById('photo-upload-input');
+    const uploadButton = document.getElementById('photo-upload-button');
+    const listElement = document.getElementById('photo-list');
+    const listMessage = document.getElementById('photo-list-message');
+    const loadMoreButton = document.getElementById('photo-load-more');
+    const actionMessage = document.getElementById('photo-action-message');
+    const emptyState = document.getElementById('photo-empty-state');
+    const selectedElement = document.getElementById('photo-selected');
+    const stage = document.getElementById('photo-stage');
+    const image = document.getElementById('selected-photo');
+    const overlays = document.getElementById('caption-overlays');
+    const positionHelp = document.getElementById('photo-position-help');
+    const publicInput = document.getElementById('photo-public');
+    const ownerLabel = document.getElementById('photo-owner');
+    const deletePhotoButton = document.getElementById('photo-delete');
+    const addCaptionButton = document.getElementById('caption-add');
+    const captionEditor = document.getElementById('caption-editor');
+    const captionList = document.getElementById('caption-list');
+    const albumsList = document.getElementById('photo-albums');
+
+    const fontOptions = ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Courier New'];
+    const state = {
+        page: 1,
+        hasMore: false,
+        selectedId: null,
+        selected: null,
+        pickingCaptionId: null,
+        detailRequest: 0,
+        listRequest: 0,
+        searchTimer: null
+    };
+
+    async function request(url, options = {}) {
+        const response = await fetch(url, options);
+        let payload;
+        try {
+            payload = await response.json();
+        } catch {
+            throw new Error('Не удалось прочитать ответ сервера.');
+        }
+
+        if (!response.ok) {
+            throw new Error(payload.error || 'Не удалось выполнить запрос.');
+        }
+
+        return payload;
+    }
+
+    function showActionMessage(message, isError = false) {
+        actionMessage.textContent = message;
+        actionMessage.classList.toggle('is-error', isError);
+        if (message !== '') {
+            window.setTimeout(() => {
+                if (actionMessage.textContent === message) {
+                    actionMessage.textContent = '';
+                    actionMessage.classList.remove('is-error');
+                }
+            }, 5000);
+        }
+    }
+
+    function photoListUrl(page) {
+        const params = new URLSearchParams({
+            api: 'list',
+            q: searchInput.value.trim(),
+            mine: onlyMineInput.checked ? '1' : '0',
+            page: String(page)
+        });
+        return `/photos-api.php?${params}`;
+    }
+
+    function makePhotoButton(photo) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'photo-thumb';
+        button.dataset.photoId = String(photo.id);
+        button.setAttribute('aria-label', `Фотография ${photo.id}, загрузил ${photo.uploader}`);
+
+        const thumbnail = document.createElement('img');
+        thumbnail.src = photo.file_url;
+        thumbnail.alt = '';
+        thumbnail.loading = 'lazy';
+
+        const label = document.createElement('span');
+        label.className = 'photo-thumb__label';
+        label.textContent = `Фото #${photo.id}`;
+
+        const owner = document.createElement('span');
+        owner.className = 'photo-thumb__owner';
+        owner.textContent = photo.uploader;
+
+        button.append(thumbnail, label, owner);
+        button.addEventListener('click', () => showPhoto(photo.id));
+        return button;
+    }
+
+    function renderPhotoButtons(photos, append) {
+        if (!append) {
+            listElement.replaceChildren();
+        }
+
+        for (const photo of photos) {
+            listElement.append(makePhotoButton(photo));
+        }
+
+        updateSelectedThumb();
+    }
+
+    function updateSelectedThumb() {
+        for (const button of listElement.querySelectorAll('.photo-thumb')) {
+            button.classList.toggle('is-selected', Number(button.dataset.photoId) === state.selectedId);
+        }
+    }
+
+    function clearPhoto() {
+        state.selectedId = null;
+        state.selected = null;
+        state.pickingCaptionId = null;
+        state.detailRequest += 1;
+        selectedElement.hidden = true;
+        emptyState.hidden = false;
+        positionHelp.hidden = true;
+        stage.classList.remove('is-picking');
+        updateSelectedThumb();
+    }
+
+    async function loadPhotos({ append = false, preferredId = null } = {}) {
+        const requestId = ++state.listRequest;
+        const page = append ? state.page + 1 : 1;
+        listMessage.textContent = '';
+        if (!append) {
+            listElement.replaceChildren();
+            listMessage.textContent = 'Загрузка фотографий...';
+        }
+
+        try {
+            const result = await request(photoListUrl(page));
+            if (requestId !== state.listRequest) {
+                return;
+            }
+            renderPhotoButtons(result.photos, append);
+            state.page = result.page;
+            state.hasMore = result.has_more;
+            loadMoreButton.hidden = !state.hasMore;
+            listMessage.textContent = '';
+
+            if (result.photos.length === 0 && !append) {
+                listMessage.textContent = 'Фотографии не найдены.';
+                clearPhoto();
+                return;
+            }
+
+            if (!append) {
+                const nextId = preferredId ?? result.photos[0].id;
+                await showPhoto(nextId);
+            }
+        } catch (error) {
+            if (requestId !== state.listRequest) {
+                return;
+            }
+            listMessage.textContent = error.message;
+            if (!append) {
+                clearPhoto();
+            }
+        }
+    }
+
+    function positionOverlay(overlay, caption) {
+        if (!image.naturalWidth || !image.naturalHeight
+            || caption.position_x === null || caption.position_y === null) {
+            return;
+        }
+
+        overlay.style.left = `${(caption.position_x / image.naturalWidth) * 100}%`;
+        overlay.style.top = `${(caption.position_y / image.naturalHeight) * 100}%`;
+    }
+
+    function renderOverlays() {
+        overlays.replaceChildren();
+        if (!state.selected || !image.naturalWidth || !image.naturalHeight) {
+            return;
+        }
+
+        for (const caption of state.selected.captions) {
+            if (caption.position_x === null || caption.position_y === null) {
+                continue;
+            }
+
+            const overlay = document.createElement('span');
+            overlay.className = 'photo-caption-overlay';
+            overlay.dataset.captionId = String(caption.id);
+            overlay.textContent = caption.text;
+            overlay.style.fontFamily = caption.font;
+            overlay.style.fontSize = `${caption.size}px`;
+            positionOverlay(overlay, caption);
+            overlays.append(overlay);
+        }
+    }
+
+    function setCaptionHighlight(captionId, highlighted) {
+        const captionItem = captionList.querySelector(`[data-caption-id="${captionId}"]`);
+        const overlay = overlays.querySelector(`[data-caption-id="${captionId}"]`);
+        if (captionItem) {
+            captionItem.classList.toggle('is-highlighted', highlighted);
+        }
+        if (overlay) {
+            overlay.classList.toggle('is-highlighted', highlighted);
+        }
+    }
+
+    function makeButton(text, className, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = text;
+        if (className) {
+            button.className = className;
+        }
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
+    function makeCaptionForm(caption = null) {
+        const form = document.createElement('form');
+        form.className = 'caption-form';
+
+        const text = document.createElement('textarea');
+        text.name = 'text';
+        text.rows = 3;
+        text.maxLength = 4000;
+        text.required = true;
+        text.setAttribute('aria-label', 'Текст подписи');
+        text.value = caption ? caption.text : '';
+
+        const options = document.createElement('div');
+        options.className = 'caption-form__options';
+
+        const font = document.createElement('select');
+        font.name = 'font';
+        font.setAttribute('aria-label', 'Шрифт подписи');
+        for (const fontName of fontOptions) {
+            const option = document.createElement('option');
+            option.value = fontName;
+            option.textContent = fontName;
+            font.append(option);
+        }
+        font.value = caption ? caption.font : 'Arial';
+
+        const size = document.createElement('input');
+        size.name = 'size';
+        size.type = 'number';
+        size.min = '8';
+        size.max = '96';
+        size.value = caption ? String(caption.size) : '24';
+        size.setAttribute('aria-label', 'Размер шрифта');
+        options.append(font, size);
+
+        const actions = document.createElement('div');
+        actions.className = 'caption-form__actions';
+        const saveButton = document.createElement('button');
+        saveButton.type = 'submit';
+        saveButton.textContent = caption ? 'Сохранить' : 'Добавить';
+        const cancelButton = makeButton('Отмена', '', () => captionEditor.replaceChildren());
+        actions.append(saveButton, cancelButton);
+
+        form.append(text, options, actions);
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const data = new FormData(form);
+            data.set('action', caption ? 'update_caption' : 'add_caption');
+            if (caption) {
+                data.set('caption_id', String(caption.id));
+            } else {
+                data.set('photo_id', String(state.selectedId));
+            }
+            saveButton.disabled = true;
+            try {
+                await request('/photos-api.php', { method: 'POST', body: data });
+                captionEditor.replaceChildren();
+                await showPhoto(state.selectedId);
+                showActionMessage(caption ? 'Подпись сохранена.' : 'Подпись добавлена.');
+            } catch (error) {
+                showActionMessage(error.message, true);
+                saveButton.disabled = false;
+            }
+        });
+
+        return form;
+    }
+
+    function renderCaptions(captions) {
+        captionList.replaceChildren();
+        for (const caption of captions) {
+            const item = document.createElement('article');
+            item.className = 'caption-item';
+            item.dataset.captionId = String(caption.id);
+
+            const text = document.createElement('p');
+            text.className = 'caption-item__text';
+            text.textContent = caption.text;
+            text.style.fontFamily = caption.font;
+            text.style.fontSize = `${Math.min(caption.size, 32)}px`;
+
+            const author = document.createElement('span');
+            author.className = 'caption-item__author';
+            author.textContent = caption.writer;
+            item.append(text, author);
+
+            const actions = document.createElement('div');
+            actions.className = 'caption-item__actions';
+            const hasPosition = caption.position_x !== null && caption.position_y !== null;
+
+            if (caption.can_edit) {
+                actions.append(makeButton(
+                    state.pickingCaptionId === caption.id ? 'Отменить выбор' : 'Выбрать положение',
+                    '',
+                    () => togglePositionPicker(caption)
+                ));
+            }
+
+            const positionState = document.createElement('span');
+            positionState.className = 'caption-position-state';
+            positionState.textContent = hasPosition ? 'Положение задано' : 'Положение не задано';
+            actions.append(positionState);
+
+            if (caption.can_edit) {
+                actions.append(makeButton('Изменить', '', () => {
+                    state.pickingCaptionId = null;
+                    stage.classList.remove('is-picking');
+                    positionHelp.hidden = true;
+                    captionEditor.replaceChildren(makeCaptionForm(caption));
+                }));
+                actions.append(makeButton('Удалить', 'caption-delete-button', async () => {
+                    if (!window.confirm('Удалить эту подпись?')) {
+                        return;
+                    }
+
+                    try {
+                        const data = new FormData();
+                        data.set('action', 'delete_caption');
+                        data.set('caption_id', String(caption.id));
+                        await request('/photos-api.php', { method: 'POST', body: data });
+                        await showPhoto(state.selectedId);
+                        showActionMessage('Подпись удалена.');
+                    } catch (error) {
+                        showActionMessage(error.message, true);
+                    }
+                }));
+            }
+
+            item.append(actions);
+            item.addEventListener('mouseenter', () => setCaptionHighlight(caption.id, true));
+            item.addEventListener('mouseleave', () => setCaptionHighlight(caption.id, false));
+            captionList.append(item);
+        }
+    }
+
+    function renderAlbums(albums) {
+        albumsList.replaceChildren();
+        if (albums.length === 0) {
+            const empty = document.createElement('li');
+            empty.className = 'photo-albums__empty';
+            empty.textContent = 'Фотография пока не входит в альбомы.';
+            albumsList.append(empty);
+            return;
+        }
+
+        for (const album of albums) {
+            const item = document.createElement('li');
+            const link = document.createElement('a');
+            link.href = `/albums.php?hash=${encodeURIComponent(album.hash)}`;
+            link.textContent = album.topic;
+            item.append(link);
+            albumsList.append(item);
+        }
+    }
+
+    function renderPhoto(photo) {
+        state.selected = photo;
+        state.selectedId = photo.id;
+        state.pickingCaptionId = null;
+        emptyState.hidden = true;
+        selectedElement.hidden = false;
+        positionHelp.hidden = true;
+        stage.classList.remove('is-picking');
+        captionEditor.replaceChildren();
+        updateSelectedThumb();
+
+        image.alt = `Фотография #${photo.id}`;
+        image.src = photo.file_url;
+        image.onerror = () => showActionMessage('Не удалось загрузить файл фотографии.', true);
+        ownerLabel.textContent = `Загрузил: ${photo.uploader}`;
+        publicInput.checked = photo.is_public;
+        publicInput.disabled = !photo.is_mine;
+        deletePhotoButton.hidden = !photo.is_mine;
+        addCaptionButton.hidden = false;
+
+        renderCaptions(photo.captions);
+        renderAlbums(photo.albums);
+        renderOverlays();
+    }
+
+    async function showPhoto(id) {
+        const requestId = ++state.detailRequest;
+        try {
+            const params = new URLSearchParams({ api: 'details', id: String(id) });
+            const photo = await request(`/photos-api.php?${params}`);
+            if (requestId === state.detailRequest) {
+                renderPhoto(photo);
+            }
+        } catch (error) {
+            if (requestId === state.detailRequest) {
+                showActionMessage(error.message, true);
+            }
+        }
+    }
+
+    function togglePositionPicker(caption) {
+        if (state.pickingCaptionId === caption.id) {
+            state.pickingCaptionId = null;
+            stage.classList.remove('is-picking');
+            positionHelp.hidden = true;
+        } else {
+            state.pickingCaptionId = caption.id;
+            stage.classList.add('is-picking');
+            positionHelp.hidden = false;
+        }
+        renderCaptions(state.selected.captions);
+    }
+
+    async function chooseCaptionPosition(event) {
+        if (state.pickingCaptionId === null || !image.naturalWidth || !image.naturalHeight) {
+            return;
+        }
+
+        const rectangle = image.getBoundingClientRect();
+        const x = Math.round(((event.clientX - rectangle.left) / rectangle.width) * image.naturalWidth);
+        const y = Math.round(((event.clientY - rectangle.top) / rectangle.height) * image.naturalHeight);
+        const data = new FormData();
+        data.set('action', 'set_position');
+        data.set('caption_id', String(state.pickingCaptionId));
+        data.set('x', String(Math.max(0, Math.min(image.naturalWidth, x))));
+        data.set('y', String(Math.max(0, Math.min(image.naturalHeight, y))));
+
+        try {
+            await request('/photos-api.php', { method: 'POST', body: data });
+            state.pickingCaptionId = null;
+            stage.classList.remove('is-picking');
+            positionHelp.hidden = true;
+            await showPhoto(state.selectedId);
+            showActionMessage('Положение подписи сохранено.');
+        } catch (error) {
+            showActionMessage(error.message, true);
+        }
+    }
+
+    searchForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        loadPhotos();
+    });
+
+    searchInput.addEventListener('input', () => {
+        window.clearTimeout(state.searchTimer);
+        state.searchTimer = window.setTimeout(() => loadPhotos(), 250);
+    });
+
+    onlyMineInput.addEventListener('change', () => loadPhotos());
+    loadMoreButton.addEventListener('click', () => loadPhotos({ append: true }));
+
+    uploadButton.addEventListener('click', () => uploadInput.click());
+    uploadInput.addEventListener('change', async () => {
+        const file = uploadInput.files[0];
+        if (!file) {
+            return;
+        }
+
+        const data = new FormData();
+        data.set('action', 'upload');
+        data.set('photo', file);
+        uploadButton.disabled = true;
+        showActionMessage('Загрузка фотографии...');
+        try {
+            const result = await request('/photos-api.php', { method: 'POST', body: data });
+            searchInput.value = '';
+            await loadPhotos({ preferredId: result.id });
+            showActionMessage('Фотография добавлена.');
+        } catch (error) {
+            showActionMessage(error.message, true);
+        } finally {
+            uploadButton.disabled = false;
+            uploadInput.value = '';
+        }
+    });
+
+    publicInput.addEventListener('change', async () => {
+        if (!state.selected || !state.selected.is_mine) {
+            return;
+        }
+
+        const value = publicInput.checked ? '1' : '0';
+        const data = new FormData();
+        data.set('action', 'update_photo');
+        data.set('photo_id', String(state.selectedId));
+        data.set('is_public', value);
+        publicInput.disabled = true;
+        try {
+            await request('/photos-api.php', { method: 'POST', body: data });
+            state.selected.is_public = value === '1';
+            showActionMessage('Видимость фотографии изменена.');
+            await loadPhotos();
+        } catch (error) {
+            publicInput.checked = state.selected.is_public;
+            showActionMessage(error.message, true);
+        } finally {
+            if (state.selected) {
+                publicInput.disabled = !state.selected.is_mine;
+            }
+        }
+    });
+
+    deletePhotoButton.addEventListener('click', async () => {
+        if (!state.selected || !state.selected.is_mine
+            || !window.confirm('Удалить фотографию и связанные с ней подписи?')) {
+            return;
+        }
+
+        const data = new FormData();
+        data.set('action', 'delete_photo');
+        data.set('photo_id', String(state.selectedId));
+        deletePhotoButton.disabled = true;
+        try {
+            await request('/photos-api.php', { method: 'POST', body: data });
+            clearPhoto();
+            await loadPhotos();
+            showActionMessage('Фотография удалена.');
+        } catch (error) {
+            showActionMessage(error.message, true);
+        } finally {
+            deletePhotoButton.disabled = false;
+        }
+    });
+
+    addCaptionButton.addEventListener('click', () => {
+        state.pickingCaptionId = null;
+        stage.classList.remove('is-picking');
+        positionHelp.hidden = true;
+        captionEditor.replaceChildren(makeCaptionForm());
+        captionEditor.querySelector('textarea').focus();
+    });
+
+    image.addEventListener('click', chooseCaptionPosition);
+    image.addEventListener('load', renderOverlays);
+    window.addEventListener('resize', renderOverlays);
+
+    loadPhotos();
+})();

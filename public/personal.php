@@ -2,6 +2,7 @@
 require dirname(__DIR__) . '/src/bootstrap.php';
 use App\Models\Album;
 use App\Models\Photo;
+use App\Services\PhotoStorage;
 
 global $USER;
 
@@ -38,9 +39,13 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
             $success = 'Данные сохранены.';
         }
     } elseif($action === 'delete') {
+        $photoFiles = Photo::where('uploader_id', $USER->id)->pluck('file');
         $USER->delete();
         unset($_SESSION['userId']);
         session_regenerate_id(true);
+        foreach($photoFiles as $photoFile) {
+            PhotoStorage::delete((string) $photoFile);
+        }
         header('Location: /login.php');
         exit;
     } else {

@@ -1,0 +1,85 @@
+<?php
+require dirname(__DIR__) . '/src/bootstrap.php';
+global $USER;
+
+if(empty($USER)) {
+    header('Location: /login.php');
+    exit;
+}
+
+?>
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/styles/site.css">
+    <title>Фотографии</title>
+</head>
+<body class="site-page">
+<?php require dirname(__DIR__) . '/src/views/header.php'; ?>
+<main class="photos-page">
+    <div class="photos-layout">
+        <section class="photos-panel photos-sidebar" aria-labelledby="photos-title">
+            <h1 id="photos-title">Фотографии</h1>
+            <form id="photo-search-form" class="photo-search">
+                <input id="photo-search" type="search" placeholder="Поиск" aria-label="Поиск фотографий">
+                <button type="submit" aria-label="Искать" title="Искать">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                        <path d="m16 16 5 5"></path>
+                    </svg>
+                </button>
+            </form>
+            <label class="photo-only-mine">
+                <input id="photo-only-mine" type="checkbox">
+                Только мои
+            </label>
+
+            <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
+            <button id="photo-upload-button" class="photo-add-button" type="button">Добавить...</button>
+            <p id="photo-list-message" class="photo-message" role="status"></p>
+            <div id="photo-list" class="photo-list" aria-live="polite"></div>
+            <button id="photo-load-more" class="photo-load-more" type="button" hidden>Показать ещё</button>
+        </section>
+
+        <section class="photos-panel photos-detail" aria-label="Просмотр фотографии">
+            <p id="photo-empty-state" class="photo-empty-state">Выберите фотографию из списка.</p>
+            <div id="photo-selected" hidden>
+                <div id="photo-viewer" class="photo-viewer">
+                    <div id="photo-stage" class="photo-stage">
+                        <img id="selected-photo" alt="">
+                        <div id="caption-overlays" class="caption-overlays"></div>
+                    </div>
+                </div>
+                <p id="photo-position-help" class="photo-position-help" hidden>Нажмите на фотографию, чтобы установить положение подписи.</p>
+                <div class="photo-toolbar">
+                    <label class="photo-public-toggle">
+                        <input id="photo-public" type="checkbox">
+                        Публичное
+                    </label>
+                    <span id="photo-owner" class="photo-owner"></span>
+                    <button id="photo-delete" class="photo-delete-button" type="button">Удалить фотографию</button>
+                </div>
+                <div class="photo-subcolumns">
+                    <section class="photo-subpanel" aria-labelledby="captions-title">
+                        <div class="photo-subpanel__heading">
+                            <h2 id="captions-title">Подписи</h2>
+                            <button id="caption-add" class="small-button" type="button">Добавить подпись</button>
+                        </div>
+                        <div id="caption-editor"></div>
+                        <div id="caption-list" class="caption-list"></div>
+                    </section>
+                    <section class="photo-subpanel" aria-labelledby="albums-title">
+                        <h2 id="albums-title">Альбомы</h2>
+                        <ul id="photo-albums" class="photo-albums"></ul>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+<p id="photo-action-message" class="photo-action-message" role="status" aria-live="polite"></p>
+<script src="/scripts/photos.js" defer></script>
+</body>
+</html>

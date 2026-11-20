@@ -3,8 +3,24 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Album extends Model
 {
     public $timestamps = false;
+
+    protected $fillable = ['topic', 'author_id', 'is_public', 'hash'];
+    protected $casts = ['is_public' => 'boolean'];
+
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'author_id');
+    }
+
+    public function photos(): BelongsToMany
+    {
+        return $this->belongsToMany(Photo::class, 'albums_photos', 'album_id', 'photo_id')
+            ->withPivot('author');
+    }
 }
