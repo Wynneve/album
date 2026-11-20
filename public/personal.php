@@ -1,5 +1,8 @@
 <?php
 require dirname(__DIR__) . '/src/bootstrap.php';
+use App\Models\Album;
+use App\Models\Photo;
+
 global $USER;
 
 if(empty($USER)) {
@@ -36,6 +39,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif($action === 'delete') {
         $USER->delete();
+        unset($_SESSION['userId']);
         session_regenerate_id(true);
         header('Location: /login.php');
         exit;
@@ -45,14 +49,8 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$photoCount = $USER->getConnection()
-    ->table('photos')
-    ->where('uploader_id', $USER->id)
-    ->count();
-$albumCount = $USER->getConnection()
-    ->table('albums')
-    ->where('author_id', $USER->id)
-    ->count();
+$photoCount = Photo::where('uploader_id', $USER->id)->count();
+$albumCount = Album::where('author_id', $USER->id)->count();
 
 ?>
 <!doctype html>
@@ -93,7 +91,6 @@ $albumCount = $USER->getConnection()
                 <p class="personal-message personal-message--success" role="status"><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></p>
             <?php endif; ?>
             <form class="personal-form" method="post" action="/personal.php">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="personal-form__row">
                     <label for="name">Имя</label>
                     <input id="name" name="name" type="text" maxlength="100" value="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>">
