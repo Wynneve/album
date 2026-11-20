@@ -139,13 +139,6 @@ if($apiAction !== null) {
             if($cover && !$cover->is_public && (int) $cover->uploader_id !== $userId) {
                 $cover = null;
             }
-            if(!$cover && $album->photos->isNotEmpty()) {
-                $cover = $album->photos
-                    ->filter(static fn (Photo $photo): bool =>
-                        $photo->is_public || (int) $photo->uploader_id === $userId)
-                    ->sortByDesc('id')
-                    ->first();
-            }
             return [
                 'id' => (int) $album->id,
                 'topic' => (string) $album->topic,
