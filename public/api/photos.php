@@ -188,8 +188,10 @@ if($apiAction !== null) {
         }
 
         $pageSize = 24;
+        $total = (clone $query)->count();
         $photos = $query->orderByDesc('id')->forPage($page, $pageSize + 1)->get();
         $hasMore = $photos->count() > $pageSize;
+        $totalPages = max(1, (int) ceil($total / $pageSize));
         $items = $photos->take($pageSize)->map(static fn ($photo): array => [
             'id' => (int) $photo->id,
             'file_url' => PhotoStorage::url((int) $photo->id),
@@ -197,7 +199,13 @@ if($apiAction !== null) {
             'is_mine' => (int) $photo->uploader_id === $userId,
         ])->values()->all();
 
-        $respond(['photos' => $items, 'page' => $page, 'has_more' => $hasMore]);
+        $respond([
+            'photos' => $items,
+            'page' => $page,
+            'has_more' => $hasMore,
+            'total' => $total,
+            'total_pages' => $totalPages,
+        ]);
     }
 
     if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'details') {
@@ -382,6 +390,22 @@ if($apiAction !== null) {
 
             $caption->position_x = $x;
             $caption->position_y = $y;
+            $caption->save();
+            $respond(['updated' => true]);
+        }
+
+        if($action === 'clear_position') {
+            $caption = Caption::find($readId($_POST['caption_id'] ?? null));
+            if(!$caption) {
+                $respond(['error' => 'Подпись не найдена.'], 404);
+            }
+            if((int) $caption->writer_id !== $userId) {
+                $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
+            }
+            $findVisiblePhoto((int) $caption->photo_id);
+
+            $caption->position_x = null;
+            $caption->position_y = null;
             $caption->save();
             $respond(['updated' => true]);
         }

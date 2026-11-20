@@ -40,7 +40,7 @@ if(empty($USER)) {
             <button id="photo-upload-button" class="photo-add-button" type="button">Добавить...</button>
             <p id="photo-list-message" class="photo-message" role="status"></p>
             <div id="photo-list" class="photo-list" aria-live="polite"></div>
-            <button id="photo-load-more" class="photo-load-more" type="button" hidden>Показать ещё</button>
+            <nav id="photo-pagination" class="photo-pagination" aria-label="Страницы фотографий" hidden></nav>
         </section>
 
         <section class="photos-panel photos-detail" aria-label="Просмотр фотографии">
@@ -57,6 +57,10 @@ if(empty($USER)) {
                     <label class="photo-public-toggle">
                         <input id="photo-public" type="checkbox">
                         Публичное
+                    </label>
+                    <label class="photo-captions-toggle">
+                        <input id="photo-captions-visible" type="checkbox" checked>
+                        Показывать подписи
                     </label>
                     <span id="photo-owner" class="photo-owner"></span>
                     <button id="photo-delete" class="photo-delete-button" type="button">Удалить фотографию</button>

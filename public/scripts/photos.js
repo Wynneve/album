@@ -6,7 +6,7 @@
     const uploadButton = document.getElementById('photo-upload-button');
     const listElement = document.getElementById('photo-list');
     const listMessage = document.getElementById('photo-list-message');
-    const loadMoreButton = document.getElementById('photo-load-more');
+    const paginationElement = document.getElementById('photo-pagination');
     const actionMessage = document.getElementById('photo-action-message');
     const emptyState = document.getElementById('photo-empty-state');
     const selectedElement = document.getElementById('photo-selected');
@@ -15,6 +15,7 @@
     const overlays = document.getElementById('caption-overlays');
     const positionHelp = document.getElementById('photo-position-help');
     const publicInput = document.getElementById('photo-public');
+    const captionsVisibleInput = document.getElementById('photo-captions-visible');
     const ownerLabel = document.getElementById('photo-owner');
     const deletePhotoButton = document.getElementById('photo-delete');
     const addCaptionButton = document.getElementById('caption-add');
@@ -25,7 +26,8 @@
     const fontOptions = ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Courier New'];
     const state = {
         page: 1,
-        hasMore: false,
+        totalPages: 1,
+        captionsVisible: true,
         selectedId: null,
         selected: null,
         pickingCaptionId: null,
@@ -132,52 +134,69 @@
         updateSelectedThumb();
     }
 
-    async function loadPhotos({ append = false, preferredId = null } = {}) {
-        const requestId = ++state.listRequest;
-        const page = append ? state.page + 1 : 1;
-        if (append) {
-            loadMoreButton.disabled = true;
-        }
-        listMessage.textContent = '';
-        if (!append) {
-            loadMoreButton.hidden = true;
-            listElement.replaceChildren();
-            listMessage.textContent = 'Загрузка фотографий...';
+    function renderPagination(page, totalPages) {
+        paginationElement.replaceChildren();
+        paginationElement.hidden = totalPages <= 1;
+
+        if (totalPages <= 1) {
+            return;
         }
 
+        const makePageButton = (text, targetPage, disabled = false, current = false) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = text;
+            button.disabled = disabled;
+            if (current) {
+                button.className = 'is-current';
+                button.setAttribute('aria-current', 'page');
+            }
+            button.addEventListener('click', () => loadPhotos({ page: targetPage }));
+            return button;
+        };
+
+        paginationElement.append(makePageButton('Назад', page - 1, page <= 1));
+        const firstPage = Math.max(1, page - 2);
+        const lastPage = Math.min(totalPages, page + 2);
+        for (let number = firstPage; number <= lastPage; number += 1) {
+            paginationElement.append(makePageButton(String(number), number, false, number === page));
+        }
+        paginationElement.append(makePageButton('Вперёд', page + 1, page >= totalPages));
+    }
+
+    async function loadPhotos({ page = null, preferredId = null } = {}) {
+        const requestId = ++state.listRequest;
+        const targetPage = page ?? 1;
+        listMessage.textContent = '';
+        paginationElement.hidden = true;
+        listElement.replaceChildren();
+        listMessage.textContent = 'Загрузка фотографий...';
+
         try {
-            const result = await request(photoListUrl(page));
+            const result = await request(photoListUrl(targetPage));
             if (requestId !== state.listRequest) {
                 return;
             }
-            renderPhotoButtons(result.photos, append);
+            renderPhotoButtons(result.photos, false);
             state.page = result.page;
-            state.hasMore = result.has_more;
-            loadMoreButton.hidden = !state.hasMore;
+            state.totalPages = result.total_pages;
+            renderPagination(state.page, state.totalPages);
             listMessage.textContent = '';
 
-            if (result.photos.length === 0 && !append) {
+            if (result.photos.length === 0) {
                 listMessage.textContent = 'Фотографии не найдены.';
                 clearPhoto();
                 return;
             }
 
-            if (!append) {
-                const nextId = preferredId ?? result.photos[0].id;
-                await showPhoto(nextId);
-            }
+            const nextId = preferredId ?? result.photos[0].id;
+            await showPhoto(nextId);
         } catch (error) {
             if (requestId !== state.listRequest) {
                 return;
             }
             listMessage.textContent = error.message;
-            if (!append) {
-                clearPhoto();
-            }
-        } finally {
-            if (append) {
-                loadMoreButton.disabled = false;
-            }
+            clearPhoto();
         }
     }
 
@@ -193,7 +212,7 @@
 
     function renderOverlays() {
         overlays.replaceChildren();
-        if (!state.selected || !image.naturalWidth || !image.naturalHeight) {
+        if (!state.selected || !state.captionsVisible || !image.naturalWidth || !image.naturalHeight) {
             return;
         }
 
@@ -334,26 +353,40 @@
             const hasPosition = caption.position_x !== null && caption.position_y !== null;
 
             if (caption.can_edit) {
-                actions.append(makeButton(
-                    state.pickingCaptionId === caption.id ? 'Отменить выбор' : 'Выбрать положение',
+                const positionActions = document.createElement('div');
+                positionActions.className = 'caption-item__position-actions';
+                positionActions.append(makeButton(
+                    state.pickingCaptionId === caption.id
+                        ? 'Отменить выбор'
+                        : (hasPosition ? 'Изменить положение' : 'Задать положение'),
                     '',
                     () => togglePositionPicker(caption)
                 ));
-            }
+                if (hasPosition) {
+                    positionActions.append(makeButton('Убрать положение', '', async () => {
+                        const data = new FormData();
+                        data.set('action', 'clear_position');
+                        data.set('caption_id', String(caption.id));
+                        try {
+                            await postAction(data);
+                            await showPhoto(state.selectedId);
+                            showActionMessage('Положение подписи убрано.');
+                        } catch (error) {
+                            showActionMessage(error.message, true);
+                        }
+                    }));
+                }
+                actions.append(positionActions);
 
-            const positionState = document.createElement('span');
-            positionState.className = 'caption-position-state';
-            positionState.textContent = hasPosition ? 'Положение задано' : 'Положение не задано';
-            actions.append(positionState);
-
-            if (caption.can_edit) {
-                actions.append(makeButton('Изменить', '', () => {
+                const managementActions = document.createElement('div');
+                managementActions.className = 'caption-item__management-actions';
+                managementActions.append(makeButton('Изменить', '', () => {
                     state.pickingCaptionId = null;
                     stage.classList.remove('is-picking');
                     positionHelp.hidden = true;
                     captionEditor.replaceChildren(makeCaptionForm(caption));
                 }));
-                actions.append(makeButton('Удалить', 'caption-delete-button', async () => {
+                managementActions.append(makeButton('Удалить', 'caption-delete-button', async () => {
                     if (!window.confirm('Удалить эту подпись?')) {
                         return;
                     }
@@ -369,6 +402,7 @@
                         showActionMessage(error.message, true);
                     }
                 }));
+                actions.append(managementActions);
             }
 
             item.append(actions);
@@ -415,6 +449,7 @@
         ownerLabel.textContent = `Загрузил: ${photo.uploader}`;
         publicInput.checked = photo.is_public;
         publicInput.disabled = !photo.is_mine;
+        captionsVisibleInput.checked = state.captionsVisible;
         deletePhotoButton.hidden = !photo.is_mine;
         addCaptionButton.hidden = false;
 
@@ -446,6 +481,7 @@
         } else {
             state.pickingCaptionId = caption.id;
             stage.classList.add('is-picking');
+            positionHelp.textContent = 'Нажмите на фотографию, чтобы изменить положение подписи.';
             positionHelp.hidden = false;
         }
         renderCaptions(state.selected.captions);
@@ -489,7 +525,11 @@
     });
 
     onlyMineInput.addEventListener('change', () => loadPhotos());
-    loadMoreButton.addEventListener('click', () => loadPhotos({ append: true }));
+    captionsVisibleInput.addEventListener('change', () => {
+        state.captionsVisible = captionsVisibleInput.checked;
+        renderOverlays();
+    });
+    image.addEventListener('load', renderOverlays);
 
     uploadButton.addEventListener('click', () => uploadInput.click());
     uploadInput.addEventListener('change', async () => {
