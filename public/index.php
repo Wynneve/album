@@ -6,6 +6,6 @@ if(empty($USER)) {
     header('Location: /login.php');
     exit;
 } else {
-    header('Location: /dashboard.php');
+    header('Location: /personal.php');
     exit;
 }

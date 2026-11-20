@@ -6,7 +6,7 @@ use App\Models\User;
 global $USER;
 
 if(!empty($USER)) {
-    header('Location: /dashboard.php');
+    header('Location: /personal.php');
     exit;
 }
 
@@ -17,7 +17,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = User::where('callsign', $callsign)->first();
     if($user && password_verify($password, $user->password_hash)) {
         $_SESSION['userId'] = $user->id;
-        header('Location: /dashboard.php');
+        header('Location: /personal.php');
         exit;
     } else {
         $error = 'Неверный позывной или пароль.';
@@ -30,7 +30,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="stylesheet" href="/auth.css">
+    <link rel="stylesheet" href="/styles/auth.css">
     <title>Вход</title>
 </head>
 <body>

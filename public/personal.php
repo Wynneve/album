@@ -1,0 +1,115 @@
+<?php
+require dirname(__DIR__) . '/src/bootstrap.php';
+global $USER;
+
+if(empty($USER)) {
+    header('Location: /login.php');
+    exit;
+}
+
+$name = $USER->name ?? '';
+$error = '';
+$success = '';
+
+if($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+
+    if($action === 'save') {
+        $submittedName = $_POST['name'] ?? '';
+        $password = $_POST['password'] ?? '';
+
+        if(!is_string($submittedName) || !is_string($password)) {
+            $error = 'Некорректные данные.';
+        } else {
+            $name = trim($submittedName);
+        }
+
+        if($error === '' && preg_match('/\A.{0,100}\z/us', $name) !== 1) {
+            $error = 'Имя не должно быть длиннее 100 символов.';
+        } elseif($error === '') {
+            $USER->name = $name === '' ? null : $name;
+            if($password !== '') {
+                $USER->password_hash = password_hash($password, PASSWORD_DEFAULT);
+            }
+            $USER->save();
+            $success = 'Данные сохранены.';
+        }
+    } elseif($action === 'delete') {
+        $USER->delete();
+        session_regenerate_id(true);
+        header('Location: /login.php');
+        exit;
+    } else {
+        http_response_code(400);
+        $error = 'Неизвестное действие.';
+    }
+}
+
+$photoCount = $USER->getConnection()
+    ->table('photos')
+    ->where('uploader_id', $USER->id)
+    ->count();
+$albumCount = $USER->getConnection()
+    ->table('albums')
+    ->where('author_id', $USER->id)
+    ->count();
+
+?>
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="/styles/site.css">
+    <title>Личный кабинет</title>
+</head>
+<body class="site-page">
+<?php require dirname(__DIR__) . '/src/views/header.php'; ?>
+<main class="personal-page">
+    <div class="personal-grid">
+        <section class="personal-card" aria-labelledby="statistics-title">
+            <h1 id="statistics-title">Привет, <?= htmlspecialchars($USER->callsign, ENT_QUOTES, 'UTF-8') ?></h1>
+            <dl class="personal-stats">
+                <div class="personal-stats__row">
+                    <dt>Загружено фотографий</dt>
+                    <dd><?= $photoCount ?></dd>
+                </div>
+                <div class="personal-stats__row">
+                    <dt>Создано альбомов</dt>
+                    <dd><?= $albumCount ?></dd>
+                </div>
+                <div class="personal-stats__row">
+                    <dt>Упоминаний позывного</dt>
+                    <dd></dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="personal-card" aria-labelledby="account-title">
+            <h2 id="account-title">Изменить данные</h2>
+            <?php if($error !== ''): ?>
+                <p class="personal-message personal-message--error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
+            <?php elseif($success !== ''): ?>
+                <p class="personal-message personal-message--success" role="status"><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endif; ?>
+            <form class="personal-form" method="post" action="/personal.php">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+                <div class="personal-form__row">
+                    <label for="name">Имя</label>
+                    <input id="name" name="name" type="text" maxlength="100" value="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>">
+                </div>
+                <div class="personal-form__row">
+                    <label for="password">Пароль</label>
+                    <input id="password" name="password" type="password" autocomplete="new-password">
+                </div>
+                <p class="personal-form__hint">Оставьте поле пароля пустым, чтобы не менять его.</p>
+                <div class="personal-form__actions">
+                    <button class="personal-form__save" type="submit" name="action" value="save">Сохранить</button>
+                    <button class="personal-form__delete" type="submit" name="action" value="delete" onclick="return confirm('Удалить аккаунт и связанные данные? Это действие нельзя отменить.');">Удалить аккаунт</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>
