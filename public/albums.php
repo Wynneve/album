@@ -35,18 +35,6 @@ if(empty($USER)) {
                 Только мои
             </label>
             <button id="album-add-button" class="photo-add-button" type="button">Добавить</button>
-            <form id="album-editor" class="album-editor" hidden>
-                <label for="album-topic">Название альбома</label>
-                <input id="album-topic" name="topic" maxlength="200" required>
-                <label class="album-public-toggle">
-                    <input id="album-is-public" type="checkbox" checked>
-                    Публичный
-                </label>
-                <div class="album-editor__actions">
-                    <button type="submit" class="small-button">Сохранить</button>
-                    <button id="album-editor-cancel" type="button" class="small-button">Отмена</button>
-                </div>
-            </form>
             <p id="album-list-message" class="photo-message" role="status"></p>
             <div id="album-list" class="album-list" aria-live="polite"></div>
             <nav id="album-pagination" class="photo-pagination" aria-label="Страницы альбомов" hidden></nav>
@@ -56,7 +44,14 @@ if(empty($USER)) {
             <p id="album-empty-state" class="photo-empty-state">Выберите альбом из списка.</p>
             <div id="album-selected" hidden>
                 <div class="album-detail-heading">
-                    <h1 id="album-selected-topic"></h1>
+                    <div class="album-detail-title">
+                        <h1 id="album-selected-topic"></h1>
+                        <input id="album-topic-editor" class="album-topic-editor" maxlength="200" aria-label="Название альбома" hidden>
+                        <label id="album-public-editor" class="album-public-toggle" hidden>
+                            <input id="album-is-public" type="checkbox">
+                            Публичный
+                        </label>
+                    </div>
                     <div class="album-detail-actions">
                         <button id="album-edit-button" class="small-button" type="button">Изменить</button>
                         <button id="album-delete-button" class="photo-delete-button" type="button">Удалить</button>

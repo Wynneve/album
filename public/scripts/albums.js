@@ -3,10 +3,9 @@
     const searchInput = document.getElementById('album-search');
     const onlyMineInput = document.getElementById('album-only-mine');
     const addButton = document.getElementById('album-add-button');
-    const editor = document.getElementById('album-editor');
-    const editorCancel = document.getElementById('album-editor-cancel');
-    const topicInput = document.getElementById('album-topic');
+    const topicEditor = document.getElementById('album-topic-editor');
     const publicInput = document.getElementById('album-is-public');
+    const publicEditor = document.getElementById('album-public-editor');
     const listElement = document.getElementById('album-list');
     const listMessage = document.getElementById('album-list-message');
     const paginationElement = document.getElementById('album-pagination');
@@ -24,7 +23,7 @@
         selectedId: null,
         selected: null,
         searchTimer: null,
-        editingId: null
+        editing: false
     };
 
     async function request(url, options = {}) {
@@ -163,11 +162,16 @@
             const album = await request(`/api/albums.php?api=details&id=${encodeURIComponent(id)}`);
             state.selected = album;
             state.selectedId = album.id;
+            state.editing = false;
             emptyState.hidden = true;
             selectedElement.hidden = false;
             selectedTopic.textContent = album.topic;
+            selectedTopic.hidden = false;
+            topicEditor.hidden = true;
+            publicEditor.hidden = true;
             editButton.hidden = !album.is_mine;
             deleteButton.hidden = !album.is_mine;
+            editButton.textContent = 'Изменить';
             updateSelectedThumb();
             renderPhotos(album);
         } catch (error) {
@@ -223,43 +227,72 @@
         }
     }
 
-    function openEditor(album = null) {
-        state.editingId = album ? album.id : null;
-        topicInput.value = album ? album.topic : '';
-        publicInput.checked = album ? album.is_public : true;
-        editor.hidden = false;
-        topicInput.focus();
-    }
-
-    function closeEditor() {
-        state.editingId = null;
-        editor.hidden = true;
-        editor.reset();
-    }
-
-    addButton.addEventListener('click', () => openEditor());
-    editorCancel.addEventListener('click', closeEditor);
-    editor.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const editingId = state.editingId;
-        const data = new FormData(editor);
-        data.set('action', editingId ? 'update' : 'create');
-        data.set('is_public', publicInput.checked ? '1' : '0');
-        if (editingId) {
-            data.set('album_id', String(editingId));
-        }
+    addButton.addEventListener('click', async () => {
+        const data = new FormData();
+        data.set('action', 'create');
+        data.set('topic', 'Новый альбом');
+        data.set('is_public', '1');
         try {
             const result = await postAction(data);
-            closeEditor();
             searchInput.value = '';
-            await loadAlbums(1, editingId ? editingId : result.id);
-            showActionMessage(editingId ? 'Альбом сохранён.' : 'Альбом создан.');
+            await loadAlbums(1, result.id);
+            showActionMessage('Альбом создан.');
         } catch (error) {
             showActionMessage(error.message, true);
         }
     });
 
-    editButton.addEventListener('click', () => openEditor(state.selected));
+    editButton.addEventListener('click', async () => {
+        if (!state.selected) {
+            return;
+        }
+        if (!state.editing) {
+            state.editing = true;
+            topicEditor.value = state.selected.topic;
+            publicInput.checked = state.selected.is_public;
+            selectedTopic.hidden = true;
+            topicEditor.hidden = false;
+            publicEditor.hidden = false;
+            editButton.textContent = 'Сохранить';
+            topicEditor.focus();
+            topicEditor.select();
+            return;
+        }
+
+        const topic = topicEditor.value.trim();
+        if (topic === '' || topic.length > 200) {
+            showActionMessage('Название альбома должно содержать от 1 до 200 символов.', true);
+            topicEditor.focus();
+            return;
+        }
+        const data = new FormData();
+        data.set('action', 'update');
+        data.set('album_id', String(state.selectedId));
+        data.set('topic', topic);
+        data.set('is_public', publicInput.checked ? '1' : '0');
+        try {
+            await postAction(data);
+            state.selected.topic = topic;
+            state.selected.is_public = publicInput.checked;
+            state.editing = false;
+            selectedTopic.textContent = topic;
+            selectedTopic.hidden = false;
+            topicEditor.hidden = true;
+            publicEditor.hidden = true;
+            editButton.textContent = 'Изменить';
+            await loadAlbums(state.page, state.selectedId);
+            showActionMessage('Альбом сохранён.');
+        } catch (error) {
+            showActionMessage(error.message, true);
+        }
+    });
+
+    topicEditor.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            editButton.click();
+        }
+    });
     deleteButton.addEventListener('click', async () => {
         if (!state.selected || !window.confirm('Удалить альбом? Фотографии не будут удалены.')) {
             return;

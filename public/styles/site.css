@@ -658,40 +658,6 @@
     overflow-wrap: anywhere;
 }
 
-.album-editor {
-    display: grid;
-    gap: 0.55rem;
-    margin: 0.75rem 0;
-    padding: 0.75rem;
-    border: 1px solid #bfdbfe;
-    border-radius: 0.5rem;
-    background: #eff6ff;
-}
-
-.album-editor[hidden] {
-    display: none;
-}
-
-.album-editor input[type="text"],
-.album-editor input:not([type]) {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 0.55rem;
-    border: 1px solid #9ca3af;
-    border-radius: 0.35rem;
-    font: inherit;
-}
-
-.album-public-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-}
-
-.album-editor__actions {
-    display: flex;
-    gap: 0.4rem;
-}
 
 .album-list {
     display: grid;
@@ -766,6 +732,32 @@
     margin: 0;
 }
 
+.album-detail-title {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.album-public-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    white-space: nowrap;
+}
+
+.album-topic-editor {
+    min-width: 12rem;
+    max-width: 32rem;
+    box-sizing: border-box;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid #9ca3af;
+    border-radius: 0.35rem;
+    font: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
 .album-detail-actions {
     display: flex;
     gap: 0.4rem;
@@ -808,14 +800,18 @@
     z-index: 2;
     top: 0.35rem;
     right: 0.35rem;
+    display: flex;
     width: 2rem;
     height: 2rem;
     padding: 0;
+    align-items: center;
+    justify-content: center;
     border: 1px solid rgb(31 41 55 / 20%);
     border-radius: 50%;
     background: rgb(255 255 255 / 90%);
     color: #9ca3af;
     font-size: 1.15rem;
+    line-height: 1;
     cursor: pointer;
 }
 
