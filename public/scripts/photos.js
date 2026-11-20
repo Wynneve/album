@@ -36,7 +36,9 @@
         detailRequest: 0,
         listRequest: 0,
         searchTimer: null,
-        albumSearchTimer: null
+        albumSearchTimer: null,
+        albumSearchPage: 1,
+        albumSearchHasMore: false
     };
 
     async function request(url, options = {}) {
@@ -451,25 +453,35 @@
         searchAlbums();
     }
 
-    async function searchAlbums() {
+    async function searchAlbums({ append = false } = {}) {
         if (!state.selectedId) {
             albumResults.replaceChildren();
             return;
         }
+        const page = append ? state.albumSearchPage + 1 : 1;
         const params = new URLSearchParams({
             api: 'albums',
             photo_id: String(state.selectedId),
-            q: albumSearchInput.value.trim()
+            q: albumSearchInput.value.trim(),
+            page: String(page)
         });
         try {
             const result = await request(`/api/photos.php?${params}`);
-            albumResults.replaceChildren();
+            if (!append) {
+                albumResults.replaceChildren();
+            } else {
+                albumResults.querySelector('.photo-album-load-more')?.remove();
+            }
+            state.albumSearchPage = result.page;
+            state.albumSearchHasMore = result.has_more;
             const available = result.albums.filter((album) => !album.is_attached);
             if (available.length === 0) {
-                const empty = document.createElement('p');
-                empty.className = 'photo-album-results__empty';
-                empty.textContent = 'Подходящих альбомов нет.';
-                albumResults.append(empty);
+                if (!append) {
+                    const empty = document.createElement('p');
+                    empty.className = 'photo-album-results__empty';
+                    empty.textContent = 'Подходящих альбомов нет.';
+                    albumResults.append(empty);
+                }
                 return;
             }
             for (const album of available) {
@@ -492,6 +504,14 @@
                     }
                 });
                 albumResults.append(item);
+            }
+            if (state.albumSearchHasMore) {
+                const loadMore = document.createElement('button');
+                loadMore.type = 'button';
+                loadMore.className = 'photo-album-load-more';
+                loadMore.textContent = 'Показать ещё';
+                loadMore.addEventListener('click', () => searchAlbums({ append: true }));
+                albumResults.append(loadMore);
             }
         } catch (error) {
             albumResults.replaceChildren();
@@ -634,7 +654,6 @@
         }
 
         const value = publicInput.checked ? '1' : '0';
-        const selectedId = state.selectedId;
         const data = new FormData();
         data.set('action', 'update_photo');
         data.set('photo_id', String(state.selectedId));
@@ -644,7 +663,6 @@
             await postAction(data);
             state.selected.is_public = value === '1';
             showActionMessage('Видимость фотографии изменена.');
-            await loadPhotos({ preferredId: selectedId });
         } catch (error) {
             publicInput.checked = state.selected.is_public;
             showActionMessage(error.message, true);

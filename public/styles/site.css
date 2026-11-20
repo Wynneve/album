@@ -621,7 +621,9 @@
 
 .photo-album-results {
     display: grid;
+    max-height: 14rem;
     gap: 0.35rem;
+    overflow-y: auto;
 }
 
 .photo-album-result {
@@ -644,6 +646,39 @@
     margin: 0;
     color: #6b7280;
     font-size: 0.85rem;
+}
+
+.photo-album-load-more {
+    width: 100%;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.35rem;
+    background: #f9fafb;
+    color: #374151;
+    font: inherit;
+    cursor: pointer;
+}
+
+.photo-album-load-more:hover {
+    background: #f3f4f6;
+}
+
+.album-public-state {
+    padding: 0.25rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.album-public-state.is-public {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.album-public-state.is-private {
+    background: #f3f4f6;
+    color: #4b5563;
 }
 
 .photo-album-item {

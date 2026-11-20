@@ -226,8 +226,12 @@ if($apiAction !== null) {
 
     if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'albums') {
         $search = $_GET['q'] ?? '';
+        $page = filter_var($_GET['page'] ?? '1', FILTER_VALIDATE_INT);
         if(!is_string($search) || strlen($search) > 500) {
             $respond(['error' => 'Некорректный поисковый запрос.'], 400);
+        }
+        if($page === false || $page < 1) {
+            $respond(['error' => 'Некорректный номер страницы.'], 400);
         }
 
         $photoId = isset($_GET['photo_id']) ? $readId($_GET['photo_id']) : null;
@@ -253,7 +257,9 @@ if($apiAction !== null) {
             ? []
             : Album::whereHas('photos', static fn ($photos) => $photos->whereKey($photoId))->pluck('id')->all();
 
-        $albums = $query->orderBy('topic')->limit(30)->get()->map(static fn (Album $album): array => [
+        $pageSize = 20;
+        $total = (clone $query)->count();
+        $albums = $query->orderBy('topic')->forPage($page, $pageSize)->get()->map(static fn (Album $album): array => [
             'id' => (int) $album->id,
             'topic' => (string) $album->topic,
             'hash' => (string) $album->hash,
@@ -261,7 +267,11 @@ if($apiAction !== null) {
             'is_attached' => in_array((int) $album->id, $photoAlbumIds, true),
         ])->values()->all();
 
-        $respond(['albums' => $albums]);
+        $respond([
+            'albums' => $albums,
+            'page' => $page,
+            'has_more' => $page * $pageSize < $total,
+        ]);
     }
 
     if($_SERVER['REQUEST_METHOD'] === 'POST') {

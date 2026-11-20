@@ -46,6 +46,7 @@ if(empty($USER)) {
                 <div class="album-detail-heading">
                     <div class="album-detail-title">
                         <h1 id="album-selected-topic"></h1>
+                        <span id="album-public-state" class="album-public-state"></span>
                         <input id="album-topic-editor" class="album-topic-editor" maxlength="200" aria-label="Название альбома" hidden>
                         <label id="album-public-editor" class="album-public-toggle" hidden>
                             <input id="album-is-public" type="checkbox">

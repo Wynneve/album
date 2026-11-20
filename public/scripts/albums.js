@@ -13,6 +13,7 @@
     const emptyState = document.getElementById('album-empty-state');
     const selectedElement = document.getElementById('album-selected');
     const selectedTopic = document.getElementById('album-selected-topic');
+    const publicState = document.getElementById('album-public-state');
     const photoGrid = document.getElementById('album-photo-grid');
     const editButton = document.getElementById('album-edit-button');
     const deleteButton = document.getElementById('album-delete-button');
@@ -167,6 +168,9 @@
             selectedElement.hidden = false;
             selectedTopic.textContent = album.topic;
             selectedTopic.hidden = false;
+            publicState.textContent = album.is_public ? 'Публичный' : 'Приватный';
+            publicState.className = `album-public-state ${album.is_public ? 'is-public' : 'is-private'}`;
+            publicState.hidden = false;
             topicEditor.hidden = true;
             publicEditor.hidden = true;
             editButton.hidden = !album.is_mine;
@@ -211,7 +215,9 @@
                     const data = new FormData();
                     data.set('action', 'set_cover');
                     data.set('album_id', String(album.id));
-                    data.set('photo_id', String(photo.id));
+                    if (Number(album.cover_id) !== photo.id) {
+                        data.set('photo_id', String(photo.id));
+                    }
                     try {
                         const result = await postAction(data);
                         album.cover_id = result.cover_id;
@@ -254,6 +260,7 @@
             topicEditor.value = state.selected.topic;
             publicInput.checked = state.selected.is_public;
             selectedTopic.hidden = true;
+            publicState.hidden = true;
             topicEditor.hidden = false;
             publicEditor.hidden = false;
             editButton.textContent = 'Сохранить';
@@ -279,6 +286,9 @@
             state.selected.is_public = publicInput.checked;
             state.editing = false;
             selectedTopic.textContent = topic;
+            publicState.textContent = publicInput.checked ? 'Публичный' : 'Приватный';
+            publicState.className = `album-public-state ${publicInput.checked ? 'is-public' : 'is-private'}`;
+            publicState.hidden = false;
             selectedTopic.hidden = false;
             topicEditor.hidden = true;
             publicEditor.hidden = true;

@@ -221,6 +221,12 @@ if($apiAction !== null) {
 
         if($action === 'set_cover') {
             $album = $findOwnedAlbum($readId($_POST['album_id'] ?? null));
+            $photoIdValue = $_POST['photo_id'] ?? null;
+            if($photoIdValue === null || $photoIdValue === '') {
+                $album->cover_id = null;
+                $album->save();
+                $respond(['cover_id' => null]);
+            }
             $photo = Photo::find($readId($_POST['photo_id'] ?? null));
             if(!$photo) {
                 $respond(['error' => 'Фотография не найдена.'], 404);
