@@ -123,7 +123,7 @@ switch ($action) {
 
     case 'create':
         if (!$target) {
-            fwrite(STDERR, "Usage: php bin/migrate.php create <migration_name>\n");
+            fwrite(STDERR, "Usage: php db/migrate.php create <migration_name>\n");
             exit(1);
         }
         $existing = $getAllMigrations();
@@ -137,6 +137,6 @@ switch ($action) {
         break;
 
     default:
-        echo "Usage: php bin/migrate.php [status|up [name]|down <name>|create <name>]\n";
+        echo "Usage: php db/migrate.php [status|up [name]|down <name>|create <name>]\n";
         exit(1);
 }

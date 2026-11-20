@@ -1,9 +1,10 @@
 CREATE TABLE users (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     callsign VARCHAR(20) NOT NULL,
-    name VARCHAR(100) NOT NULL,
-    created_at TIMESTAMP NULL DEFAULT NULL,
-    updated_at TIMESTAMP NULL DEFAULT NULL,
+    password_hash VARCHAR(100) NOT NULL,
+    name VARCHAR(100) NULL,
+    created_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uq_members_callsign (callsign)
+    UNIQUE KEY unique_users_callsign (callsign)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

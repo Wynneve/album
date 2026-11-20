@@ -1,0 +1,9 @@
+CREATE TABLE albums (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    topic VARCHAR(200) NOT NULL,
+    author_id INT UNSIGNED NOT NULL,
+    is_public BOOLEAN NOT NULL DEFAULT 1,
+    hash VARCHAR(100) NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY (author_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
