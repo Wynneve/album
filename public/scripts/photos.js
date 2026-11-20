@@ -410,7 +410,9 @@
                 actions.append(managementActions);
             }
 
-            item.append(actions);
+            if (actions.childElementCount > 0) {
+                item.append(actions);
+            }
             item.addEventListener('mouseenter', () => setCaptionHighlight(caption.id, true));
             item.addEventListener('mouseleave', () => setCaptionHighlight(caption.id, false));
             captionList.append(item);
@@ -603,8 +605,7 @@
     searchForm.addEventListener('submit', (event) => {
         event.preventDefault();
         window.clearTimeout(state.searchTimer);
-        const preferredPhotoId = Number(new URLSearchParams(window.location.search).get('id'));
-        loadPhotos({ preferredId: Number.isInteger(preferredPhotoId) && preferredPhotoId > 0 ? preferredPhotoId : null });
+        loadPhotos();
     });
 
     searchInput.addEventListener('input', () => {
@@ -707,5 +708,10 @@
     image.addEventListener('load', renderOverlays);
     window.addEventListener('resize', renderOverlays);
 
-    loadPhotos();
+    const requestedPhotoId = Number(new URLSearchParams(window.location.search).get('id'));
+    loadPhotos({
+        preferredId: Number.isInteger(requestedPhotoId) && requestedPhotoId > 0
+            ? requestedPhotoId
+            : null
+    });
 })();

@@ -63,8 +63,11 @@ $findOwnedAlbum = static function (int $albumId) use ($respond, $userId): Album 
 $serializeAlbum = static function (Album $album) use ($displayName, $userId, $respond): array {
     $photoQuery = $album->photos()
         ->with('uploader:id,callsign,name')
-        ->where(static function ($visibility) use ($userId): void {
-            $visibility->where('is_public', true)->orWhere('uploader_id', $userId);
+        ->where(static function ($visibility) use ($album, $userId): void {
+            $visibility->where('is_public', true);
+            if(!$album->is_public && (int) $album->author_id === $userId) {
+                $visibility->orWhere('uploader_id', $userId);
+            }
         })
         ->orderByDesc('photos.id');
     $photos = $photoQuery->get();
@@ -136,7 +139,9 @@ if($apiAction !== null) {
         $albums = $query->orderByDesc('id')->forPage($page, $pageSize)->get();
         $items = $albums->map(static function (Album $album) use ($displayName, $userId): array {
             $cover = $album->cover;
-            if($cover && !$cover->is_public && (int) $cover->uploader_id !== $userId) {
+            if($cover && !$cover->is_public
+                && ((bool) $album->is_public || (int) $album->author_id !== $userId
+                    || (int) $cover->uploader_id !== $userId)) {
                 $cover = null;
             }
             return [
