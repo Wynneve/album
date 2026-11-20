@@ -8,6 +8,6 @@ CREATE TABLE captions (
     position_y INT NULL,
     text TEXT NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY (photo_id) REFERENCES photos(id)
+    FOREIGN KEY (photo_id) REFERENCES photos(id),
     FOREIGN KEY (writer_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
