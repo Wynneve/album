@@ -24,3 +24,15 @@ $capsule->addConnection([
 $capsule->setEventDispatcher(new Dispatcher(new Container));
 $capsule->setAsGlobal();
 $capsule->bootEloquent();
+
+session_start();
+global $USER;
+if($_SESSION['userId'] ?? null) {
+    $USER = \App\Models\User::find($_SESSION['userId']);
+    if(empty($USER)) {
+        unset($_SESSION['userId']);
+        unset($USER);
+    }
+} else {
+    unset($USER);
+}
