@@ -414,6 +414,10 @@ if($apiAction !== null) {
                 $respond(['error' => 'Недостаточно прав для удаления фотографии из альбома.'], 403);
             }
 
+            if((int) $album->cover_id === (int) $photo->id) {
+                $album->cover_id = null;
+                $album->save();
+            }
             $photo->albums()->detach($album->id);
             $respond(['detached' => true]);
         }

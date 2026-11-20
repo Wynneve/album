@@ -213,9 +213,12 @@
                     data.set('album_id', String(album.id));
                     data.set('photo_id', String(photo.id));
                     try {
-                        await postAction(data);
+                        const result = await postAction(data);
+                        album.cover_id = result.cover_id;
                         await showAlbum(album.id);
-                        showActionMessage('Обложка альбома изменена.');
+                        showActionMessage(result.cover_id === null
+                            ? 'Обложка альбома снята.'
+                            : 'Обложка альбома изменена.');
                     } catch (error) {
                         showActionMessage(error.message, true);
                     }

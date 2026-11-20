@@ -222,12 +222,15 @@ if($apiAction !== null) {
         if($action === 'set_cover') {
             $album = $findOwnedAlbum($readId($_POST['album_id'] ?? null));
             $photo = Photo::find($readId($_POST['photo_id'] ?? null));
+            if(!$photo) {
+                $respond(['error' => 'Фотография не найдена.'], 404);
+            }
             if(!$photo || !$album->photos()->where('photos.id', $photo->id)->exists()) {
                 $respond(['error' => 'Фотография не входит в этот альбом.'], 404);
             }
-            $album->cover_id = $photo->id;
+            $album->cover_id = (int) $album->cover_id === (int) $photo->id ? null : $photo->id;
             $album->save();
-            $respond(['cover_id' => (int) $photo->id]);
+            $respond(['cover_id' => $album->cover_id === null ? null : (int) $album->cover_id]);
         }
 
         if($action === 'delete') {
