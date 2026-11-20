@@ -1,6 +1,7 @@
 <?php
 require dirname(__DIR__) . '/src/bootstrap.php';
 use App\Models\Album;
+use App\Models\Caption;
 use App\Models\Photo;
 use App\Services\PhotoStorage;
 
@@ -56,6 +57,28 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $photoCount = Photo::where('uploader_id', $USER->id)->count();
 $albumCount = Album::where('author_id', $USER->id)->count();
+$callsign = (string) $USER->callsign;
+$albumMentions = Album::query()
+    ->where(static function ($visibility) use ($USER): void {
+        $visibility->where('is_public', true)->orWhere('author_id', $USER->id);
+    })
+    ->selectRaw(
+        "COALESCE(SUM((CHAR_LENGTH(LOWER(topic)) - CHAR_LENGTH(REPLACE(LOWER(topic), LOWER(?), ''))) / CHAR_LENGTH(LOWER(?))), 0) AS mentions",
+        [$callsign, $callsign]
+    )
+    ->value('mentions');
+$captionMentions = Caption::query()
+    ->whereHas('photo', static function ($photos) use ($USER): void {
+        $photos->where(static function ($visibility) use ($USER): void {
+            $visibility->where('is_public', true)->orWhere('uploader_id', $USER->id);
+        });
+    })
+    ->selectRaw(
+        "COALESCE(SUM((CHAR_LENGTH(LOWER(text)) - CHAR_LENGTH(REPLACE(LOWER(text), LOWER(?), ''))) / CHAR_LENGTH(LOWER(?))), 0) AS mentions",
+        [$callsign, $callsign]
+    )
+    ->value('mentions');
+$callsignMentionCount = (int) $albumMentions + (int) $captionMentions;
 
 ?>
 <!doctype html>
@@ -83,7 +106,7 @@ $albumCount = Album::where('author_id', $USER->id)->count();
                 </div>
                 <div class="personal-stats__row">
                     <dt>Упоминаний позывного</dt>
-                    <dd></dd>
+                    <dd><?= $callsignMentionCount ?></dd>
                 </div>
             </dl>
         </section>

@@ -24,12 +24,12 @@ if(empty($USER)) {
             <h1 id="photos-title">Фотографии</h1>
             <form id="photo-search-form" class="photo-search">
                 <input id="photo-search" type="search" placeholder="Поиск" aria-label="Поиск фотографий">
-                <button type="submit" aria-label="Искать" title="Искать">
+                <span class="photo-search__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="10.8" cy="10.8" r="6.8"></circle>
                         <path d="m16 16 5 5"></path>
                     </svg>
-                </button>
+                </span>
             </form>
             <label class="photo-only-mine">
                 <input id="photo-only-mine" type="checkbox">

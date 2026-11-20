@@ -227,7 +227,6 @@
     font: inherit;
 }
 
-.photo-search button,
 .small-button {
     display: inline-flex;
     align-items: center;
@@ -241,13 +240,25 @@
     cursor: pointer;
 }
 
-.photo-search button:hover,
 .small-button:hover {
     background: #f3f4f6;
 }
 
  [hidden] {
     display: none !important;
+}
+
+.photo-search__icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: 2.7rem;
+    height: 2.7rem;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #d1d5db;
+    border-radius: 0.4rem;
+    background: #f9fafb;
+    color: #6b7280;
 }
 
 .photo-search svg {
