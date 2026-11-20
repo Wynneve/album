@@ -222,6 +222,7 @@
                         const result = await postAction(data);
                         album.cover_id = result.cover_id;
                         await showAlbum(album.id);
+                        await loadAlbums(state.page, album.id);
                         showActionMessage(result.cover_id === null
                             ? 'Обложка альбома снята.'
                             : 'Обложка альбома изменена.');

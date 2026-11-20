@@ -431,7 +431,7 @@
                 const link = document.createElement('a');
                 link.href = `/albums.php?hash=${encodeURIComponent(album.hash)}`;
                 link.textContent = album.topic;
-                const removeButton = makeButton('Удалить', 'caption-delete-button', async () => {
+                const removeButton = makeButton('Отвязать', 'caption-delete-button', async () => {
                     const data = new FormData();
                     data.set('action', 'detach_album');
                     data.set('photo_id', String(state.selectedId));

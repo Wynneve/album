@@ -664,20 +664,17 @@
 }
 
 .album-public-state {
-    padding: 0.25rem 0.5rem;
-    border-radius: 999px;
+    color: #6b7280;
     font-size: 0.82rem;
-    font-weight: 600;
+    font-weight: 400;
     white-space: nowrap;
 }
 
 .album-public-state.is-public {
-    background: #dcfce7;
-    color: #166534;
+    color: #6b7280;
 }
 
 .album-public-state.is-private {
-    background: #f3f4f6;
     color: #4b5563;
 }
 
@@ -801,7 +798,7 @@
 
 .album-photo-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
     gap: 0.75rem;
 }
 
