@@ -1,4 +1,5 @@
 .env
+.git-credentials
 .vscode/
 vendor/
 public/uploads/
