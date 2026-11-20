@@ -214,14 +214,13 @@
 }
 
 .photo-search {
-    display: flex;
-    gap: 0.4rem;
+    position: relative;
 }
 
 .photo-search input {
     width: 100%;
     min-width: 0;
-    padding: 0.65rem 0.75rem;
+    padding: 0.65rem 0.75rem 0.65rem 2.5rem;
     border: 1px solid #9ca3af;
     border-radius: 0.4rem;
     font: inherit;
@@ -249,16 +248,14 @@
 }
 
 .photo-search__icon {
+    position: absolute;
+    top: 50%;
+    left: 0.8rem;
     display: inline-flex;
-    flex: 0 0 auto;
-    width: 2.7rem;
-    height: 2.7rem;
     align-items: center;
-    justify-content: center;
-    border: 1px solid #d1d5db;
-    border-radius: 0.4rem;
-    background: #f9fafb;
+    transform: translateY(-50%);
     color: #6b7280;
+    pointer-events: none;
 }
 
 .photo-search svg {
