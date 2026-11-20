@@ -1,5 +1,5 @@
 <?php
-require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
 use App\Models\Album;
 use App\Models\Caption;
@@ -20,7 +20,7 @@ $respond = static function (array $payload, int $status = 200): never {
     exit;
 };
 
-$apiAction = $_GET['api'] ?? null;
+$apiAction = $_GET['api'] ?? ($_SERVER['REQUEST_METHOD'] === 'POST' ? 'action' : null);
 if(empty($USER)) {
     if($apiAction !== null) {
         $respond(['error' => 'Необходимо войти в аккаунт.'], 401);
@@ -228,8 +228,23 @@ if($apiAction !== null) {
                 $respond(['error' => 'Не удалось получить файл.'], 400);
             }
             if($file['error'] !== UPLOAD_ERR_OK) {
-                $status = in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 413 : 400;
-                $respond(['error' => 'Не удалось загрузить файл. Максимальный размер — 32 МБ.'], $status);
+                if(in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                    $respond(['error' => 'Максимальный размер файла — 32 МБ.'], 413);
+                }
+                if($file['error'] === UPLOAD_ERR_NO_TMP_DIR) {
+                    error_log('Photo upload failed: PHP upload temporary directory is missing.');
+                    $respond(['error' => 'На сервере не настроена временная папка для загрузки.'], 500);
+                }
+                if($file['error'] === UPLOAD_ERR_CANT_WRITE) {
+                    error_log('Photo upload failed: PHP could not write the uploaded file to its temporary directory.');
+                    $respond(['error' => 'Сервер не смог записать файл во временную папку.'], 500);
+                }
+                if($file['error'] === UPLOAD_ERR_EXTENSION) {
+                    error_log('Photo upload failed: a PHP extension stopped the upload.');
+                    $respond(['error' => 'Загрузка файла остановлена расширением PHP.'], 500);
+                }
+
+                $respond(['error' => 'Не удалось загрузить файл.'], 400);
             }
             if($file['size'] < 1) {
                 $respond(['error' => 'Файл пустой.'], 400);
@@ -266,13 +281,23 @@ if($apiAction !== null) {
 
             $directory = PhotoStorage::directory();
             if(!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
-                $respond(['error' => 'Не удалось подготовить папку для фотографий.'], 500);
+                $error = error_get_last();
+                error_log('Photo upload failed: unable to create upload directory.'
+                    . (isset($error['message']) ? ' ' . $error['message'] : ''));
+                $respond(['error' => 'Не удалось подготовить папку для фотографий. Проверьте права доступа на сервере.'], 500);
+            }
+            if(!is_writable($directory)) {
+                error_log('Photo upload failed: upload directory is not writable by PHP-FPM.');
+                $respond(['error' => 'Папка для фотографий недоступна для записи. Проверьте права доступа на сервере.'], 500);
             }
 
             $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
             $destination = $directory . DIRECTORY_SEPARATOR . $filename;
             if(!@move_uploaded_file($file['tmp_name'], $destination)) {
-                $respond(['error' => 'Не удалось сохранить фотографию.'], 500);
+                $error = error_get_last();
+                error_log('Photo upload failed: unable to move uploaded file.'
+                    . (isset($error['message']) ? ' ' . $error['message'] : ''));
+                $respond(['error' => 'Не удалось сохранить фотографию. Проверьте права доступа и свободное место на сервере.'], 500);
             }
 
             try {
@@ -382,5 +407,4 @@ if($apiAction !== null) {
     $respond(['error' => 'Метод не поддерживается.'], 405);
 }
 
-http_response_code(400);
-echo 'Bad Request';
+$respond(['error' => 'Некорректный запрос.'], 400);

@@ -1,5 +1,5 @@
 <?php
-require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
 use App\Models\Photo;
 use App\Services\PhotoStorage;

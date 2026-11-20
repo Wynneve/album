@@ -15,7 +15,7 @@ final class PhotoStorage
 
     public static function url(int $photoId): string
     {
-        return '/photo-file.php?id=' . $photoId;
+        return '/api/photo-file.php?id=' . $photoId;
     }
 
     public static function path(string $file): ?string

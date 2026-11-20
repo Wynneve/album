@@ -40,7 +40,7 @@
         try {
             payload = await response.json();
         } catch {
-            throw new Error('Не удалось прочитать ответ сервера.');
+            throw new Error(`Сервер вернул некорректный ответ (HTTP ${response.status}).`);
         }
 
         if (!response.ok) {
@@ -48,6 +48,10 @@
         }
 
         return payload;
+    }
+
+    function postAction(data) {
+        return request('/api/photos.php?api=action', { method: 'POST', body: data });
     }
 
     function showActionMessage(message, isError = false) {
@@ -70,7 +74,7 @@
             mine: onlyMineInput.checked ? '1' : '0',
             page: String(page)
         });
-        return `/photos-api.php?${params}`;
+        return `/api/photos.php?${params}`;
     }
 
     function makePhotoButton(photo) {
@@ -286,7 +290,7 @@
             }
             saveButton.disabled = true;
             try {
-                await request('/photos-api.php', { method: 'POST', body: data });
+                await postAction(data);
                 captionEditor.replaceChildren();
                 await showPhoto(state.selectedId);
                 showActionMessage(caption ? 'Подпись сохранена.' : 'Подпись добавлена.');
@@ -358,7 +362,7 @@
                         const data = new FormData();
                         data.set('action', 'delete_caption');
                         data.set('caption_id', String(caption.id));
-                        await request('/photos-api.php', { method: 'POST', body: data });
+                        await postAction(data);
                         await showPhoto(state.selectedId);
                         showActionMessage('Подпись удалена.');
                     } catch (error) {
@@ -423,7 +427,7 @@
         const requestId = ++state.detailRequest;
         try {
             const params = new URLSearchParams({ api: 'details', id: String(id) });
-            const photo = await request(`/photos-api.php?${params}`);
+            const photo = await request(`/api/photos.php?${params}`);
             if (requestId === state.detailRequest) {
                 renderPhoto(photo);
             }
@@ -462,7 +466,7 @@
         data.set('y', String(Math.max(0, Math.min(image.naturalHeight, y))));
 
         try {
-            await request('/photos-api.php', { method: 'POST', body: data });
+            await postAction(data);
             state.pickingCaptionId = null;
             stage.classList.remove('is-picking');
             positionHelp.hidden = true;
@@ -500,7 +504,7 @@
         uploadButton.disabled = true;
         showActionMessage('Загрузка фотографии...');
         try {
-            const result = await request('/photos-api.php', { method: 'POST', body: data });
+            const result = await postAction(data);
             searchInput.value = '';
             await loadPhotos({ preferredId: result.id });
             showActionMessage('Фотография добавлена.');
@@ -525,7 +529,7 @@
         data.set('is_public', value);
         publicInput.disabled = true;
         try {
-            await request('/photos-api.php', { method: 'POST', body: data });
+            await postAction(data);
             state.selected.is_public = value === '1';
             showActionMessage('Видимость фотографии изменена.');
             await loadPhotos({ preferredId: selectedId });
@@ -550,7 +554,7 @@
         data.set('photo_id', String(state.selectedId));
         deletePhotoButton.disabled = true;
         try {
-            await request('/photos-api.php', { method: 'POST', body: data });
+            await postAction(data);
             clearPhoto();
             await loadPhotos();
             showActionMessage('Фотография удалена.');
