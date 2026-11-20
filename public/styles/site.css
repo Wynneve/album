@@ -592,6 +592,18 @@
     background: #f3f4f6;
 }
 
+.caption-item__actions .caption-clear-position-button,
+.caption-item__actions .caption-delete-button {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.caption-item__actions .caption-clear-position-button:hover,
+.caption-item__actions .caption-delete-button:hover {
+    background: #fee2e2;
+}
+
 .caption-position-state {
     align-self: center;
     color: #6b7280;
@@ -630,7 +642,8 @@
     display: grid;
     gap: 0.6rem;
     margin: 0;
-    padding-left: 1.2rem;
+    margin-top: 0.75rem;
+    padding: 0;
 }
 
 .photo-albums a {

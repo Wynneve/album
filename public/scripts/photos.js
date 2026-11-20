@@ -363,7 +363,7 @@
                     () => togglePositionPicker(caption)
                 ));
                 if (hasPosition) {
-                    positionActions.append(makeButton('Убрать положение', '', async () => {
+                    positionActions.append(makeButton('Убрать положение', 'caption-clear-position-button', async () => {
                         const data = new FormData();
                         data.set('action', 'clear_position');
                         data.set('caption_id', String(caption.id));
