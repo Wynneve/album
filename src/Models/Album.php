@@ -6,6 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
+/**
+ * @property int $id
+ * @property string $topic
+ * @property int $author_id
+ * @property bool $is_public
+ * @property string $hash
+ * @property-read User|null $author
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Photo> $photos
+ */
 class Album extends Model
 {
     public $timestamps = false;

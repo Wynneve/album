@@ -131,8 +131,12 @@
     async function loadPhotos({ append = false, preferredId = null } = {}) {
         const requestId = ++state.listRequest;
         const page = append ? state.page + 1 : 1;
+        if (append) {
+            loadMoreButton.disabled = true;
+        }
         listMessage.textContent = '';
         if (!append) {
+            loadMoreButton.hidden = true;
             listElement.replaceChildren();
             listMessage.textContent = 'Загрузка фотографий...';
         }
@@ -165,6 +169,10 @@
             listMessage.textContent = error.message;
             if (!append) {
                 clearPhoto();
+            }
+        } finally {
+            if (append) {
+                loadMoreButton.disabled = false;
             }
         }
     }
@@ -293,6 +301,14 @@
 
     function renderCaptions(captions) {
         captionList.replaceChildren();
+        if (captions.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'caption-position-state';
+            empty.textContent = 'Подписей пока нет.';
+            captionList.append(empty);
+            return;
+        }
+
         for (const caption of captions) {
             const item = document.createElement('article');
             item.className = 'caption-item';
@@ -459,6 +475,7 @@
 
     searchForm.addEventListener('submit', (event) => {
         event.preventDefault();
+        window.clearTimeout(state.searchTimer);
         loadPhotos();
     });
 
@@ -501,6 +518,7 @@
         }
 
         const value = publicInput.checked ? '1' : '0';
+        const selectedId = state.selectedId;
         const data = new FormData();
         data.set('action', 'update_photo');
         data.set('photo_id', String(state.selectedId));
@@ -510,7 +528,7 @@
             await request('/photos-api.php', { method: 'POST', body: data });
             state.selected.is_public = value === '1';
             showActionMessage('Видимость фотографии изменена.');
-            await loadPhotos();
+            await loadPhotos({ preferredId: selectedId });
         } catch (error) {
             publicInput.checked = state.selected.is_public;
             showActionMessage(error.message, true);

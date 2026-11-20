@@ -5,6 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $callsign
+ * @property string $password_hash
+ * @property string|null $name
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Photo> $photos
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Album> $albums
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Caption> $captions
+ */
 class User extends Model
 {
     protected $fillable = ['callsign', 'password_hash', 'name', 'created_at', 'updated_at'];

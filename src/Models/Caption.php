@@ -5,6 +5,18 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id
+ * @property int $photo_id
+ * @property int $writer_id
+ * @property string|null $font
+ * @property int|null $size
+ * @property int|null $position_x Horizontal coordinate in source-image pixels
+ * @property int|null $position_y Vertical coordinate in source-image pixels
+ * @property string $text
+ * @property-read Photo|null $photo
+ * @property-read User|null $writer
+ */
 class Caption extends Model
 {
     public $timestamps = false;

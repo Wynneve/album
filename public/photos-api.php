@@ -253,7 +253,7 @@ if($apiAction !== null) {
                 $respond(['error' => 'Поддерживаются только JPEG, PNG, GIF и WebP.'], 415);
             }
             if($imageInfo[0] * $imageInfo[1] > 50000000) {
-                $respond(['error' => 'Поддерживаются JPEG, PNG, GIF и WebP размером до 50 мегапикселей.'], 415);
+                $respond(['error' => 'Размер изображения не должен превышать 50 мегапикселей.'], 413);
             }
 
             $hash = hash_file('sha256', $file['tmp_name']);

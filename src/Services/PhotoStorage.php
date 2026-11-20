@@ -36,7 +36,7 @@ final class PhotoStorage
     {
         $path = self::path($file);
         if($path === null) {
-            return;
+            throw new RuntimeException('Photo file path is invalid or outside the uploads directory.');
         }
 
         if(is_file($path) && !unlink($path)) {

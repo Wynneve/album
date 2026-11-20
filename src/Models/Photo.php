@@ -7,6 +7,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * @property int $id
+ * @property string $file
+ * @property int $uploader_id
+ * @property string $hash
+ * @property bool $is_public
+ * @property-read User|null $uploader
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Caption> $captions
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, Album> $albums
+ */
 class Photo extends Model
 {
     public $timestamps = false;

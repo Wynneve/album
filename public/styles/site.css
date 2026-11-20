@@ -435,8 +435,12 @@
 
 .photo-owner {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
     color: #6b7280;
     font-size: 0.9rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .photo-delete-button,
