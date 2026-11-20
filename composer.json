@@ -10,5 +10,11 @@
         "psr-4": {
             "App\\": "src/"
         }
+    },
+    "scripts": {
+        "migrate": "php bin/migrate up",
+        "migrate:status": "php bin/migrate status",
+        "migrate:rollback": "php bin/migrate down",
+        "migrate:make": "php bin/migrate make"
     }
 }
