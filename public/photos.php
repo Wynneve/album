@@ -80,6 +80,6 @@ if(empty($USER)) {
     </div>
 </main>
 <p id="photo-action-message" class="photo-action-message" role="status" aria-live="polite"></p>
-<script src="/scripts/photos.js" defer></script>
+<script src="/scripts/photos.js?v=<?= filemtime(__DIR__ . '/scripts/photos.js') ?>" defer></script>
 </body>
 </html>
