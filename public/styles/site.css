@@ -599,6 +599,231 @@
     color: #b91c1c;
 }
 
+.photo-album-picker {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.photo-album-picker label {
+    font-weight: 600;
+}
+
+.photo-album-picker input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 0.55rem;
+    border: 1px solid #9ca3af;
+    border-radius: 0.35rem;
+    font: inherit;
+}
+
+.photo-album-results {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.photo-album-result {
+    width: 100%;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.35rem;
+    background: #fff;
+    color: #1d4ed8;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.photo-album-result:hover {
+    background: #eff6ff;
+}
+
+.photo-album-results__empty {
+    margin: 0;
+    color: #6b7280;
+    font-size: 0.85rem;
+}
+
+.photo-album-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.photo-album-item a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.album-editor {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+    border: 1px solid #bfdbfe;
+    border-radius: 0.5rem;
+    background: #eff6ff;
+}
+
+.album-editor[hidden] {
+    display: none;
+}
+
+.album-editor input[type="text"],
+.album-editor input:not([type]) {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.55rem;
+    border: 1px solid #9ca3af;
+    border-radius: 0.35rem;
+    font: inherit;
+}
+
+.album-public-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.album-editor__actions {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.album-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    gap: 0.65rem;
+}
+
+.album-thumb {
+    min-width: 0;
+    padding: 0.35rem;
+    border: 2px solid transparent;
+    border-radius: 0.5rem;
+    background: #f9fafb;
+    color: #1f2937;
+    text-align: left;
+    cursor: pointer;
+}
+
+.album-thumb:hover {
+    background: #f3f4f6;
+}
+
+.album-thumb.is-selected {
+    border-color: #2563eb;
+}
+
+.album-thumb__cover {
+    display: grid;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 0.25rem;
+    background: #e5e7eb;
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.album-thumb__cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.album-thumb__topic,
+.album-thumb__author {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.album-thumb__topic {
+    margin-top: 0.35rem;
+    font-weight: 600;
+}
+
+.album-thumb__author {
+    color: #6b7280;
+    font-size: 0.8rem;
+}
+
+.album-detail-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.album-detail-heading h1 {
+    margin: 0;
+}
+
+.album-detail-actions {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.album-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    gap: 0.75rem;
+}
+
+.album-photo-grid__empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #6b7280;
+}
+
+.album-photo-card {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    background: #f9fafb;
+}
+
+.album-photo-card__link {
+    display: block;
+}
+
+.album-photo-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.album-cover-button {
+    position: absolute;
+    z-index: 2;
+    top: 0.35rem;
+    right: 0.35rem;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 1px solid rgb(31 41 55 / 20%);
+    border-radius: 50%;
+    background: rgb(255 255 255 / 90%);
+    color: #9ca3af;
+    font-size: 1.15rem;
+    cursor: pointer;
+}
+
+.album-cover-button.is-cover,
+.album-cover-button:hover {
+    color: #d97706;
+}
+
 .caption-item__actions .caption-clear-position-button:hover,
 .caption-item__actions .caption-delete-button:hover {
     background: #fee2e2;

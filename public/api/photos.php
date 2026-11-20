@@ -72,6 +72,7 @@ $serializePhoto = static function (Photo $photo) use ($displayName, $userId): ar
     $albums = $photo->albums
         ->filter(static fn (Album $album): bool => $album->is_public || (int) $album->author_id === $userId)
         ->map(static fn (Album $album): array => [
+            'id' => (int) $album->id,
             'topic' => (string) $album->topic,
             'hash' => (string) $album->hash,
         ])
@@ -223,6 +224,46 @@ if($apiAction !== null) {
         $respond($serializePhoto($photo));
     }
 
+    if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'albums') {
+        $search = $_GET['q'] ?? '';
+        if(!is_string($search) || strlen($search) > 500) {
+            $respond(['error' => 'Некорректный поисковый запрос.'], 400);
+        }
+
+        $photoId = isset($_GET['photo_id']) ? $readId($_GET['photo_id']) : null;
+        $query = Album::query()
+            ->with('author:id,callsign,name')
+            ->where(static function ($visibility) use ($userId): void {
+                $visibility->where('is_public', true)->orWhere('author_id', $userId);
+            });
+
+        $search = trim($search);
+        if($search !== '') {
+            $pattern = '%' . $search . '%';
+            $query->where(static function ($matching) use ($pattern): void {
+                $matching->where('topic', 'like', $pattern)
+                    ->orWhereHas('author', static function ($author) use ($pattern): void {
+                        $author->where('callsign', 'like', $pattern)
+                            ->orWhere('name', 'like', $pattern);
+                    });
+            });
+        }
+
+        $photoAlbumIds = $photoId === null
+            ? []
+            : Album::whereHas('photos', static fn ($photos) => $photos->whereKey($photoId))->pluck('id')->all();
+
+        $albums = $query->orderBy('topic')->limit(30)->get()->map(static fn (Album $album): array => [
+            'id' => (int) $album->id,
+            'topic' => (string) $album->topic,
+            'hash' => (string) $album->hash,
+            'author' => $displayName($album->author),
+            'is_attached' => in_array((int) $album->id, $photoAlbumIds, true),
+        ])->values()->all();
+
+        $respond(['albums' => $albums]);
+    }
+
     if($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = $_POST['action'] ?? null;
         if(!is_string($action)) {
@@ -345,6 +386,36 @@ if($apiAction !== null) {
             $photo->delete();
             PhotoStorage::delete($file);
             $respond(['deleted' => true]);
+        }
+
+        if($action === 'attach_album') {
+            $photo = $findVisiblePhoto($readId($_POST['photo_id'] ?? null));
+            $album = Album::find($readId($_POST['album_id'] ?? null));
+            if(!$album) {
+                $respond(['error' => 'Альбом не найден.'], 404);
+            }
+            if(!$album->is_public && (int) $album->author_id !== $userId) {
+                $respond(['error' => 'Альбом недоступен.'], 403);
+            }
+
+            $photo->albums()->syncWithoutDetaching([
+                $album->id => ['author' => $userId],
+            ]);
+            $respond(['attached' => true]);
+        }
+
+        if($action === 'detach_album') {
+            $photo = $findVisiblePhoto($readId($_POST['photo_id'] ?? null));
+            $album = Album::find($readId($_POST['album_id'] ?? null));
+            if(!$album) {
+                $respond(['error' => 'Альбом не найден.'], 404);
+            }
+            if((int) $album->author_id !== $userId && (int) $photo->uploader_id !== $userId) {
+                $respond(['error' => 'Недостаточно прав для удаления фотографии из альбома.'], 403);
+            }
+
+            $photo->albums()->detach($album->id);
+            $respond(['detached' => true]);
         }
 
         if($action === 'add_caption') {

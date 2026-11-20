@@ -77,6 +77,11 @@ if(empty($USER)) {
                     <section class="photo-subpanel" aria-labelledby="albums-title">
                         <h2 id="albums-title">Альбомы</h2>
                         <ul id="photo-albums" class="photo-albums"></ul>
+                        <div class="photo-album-picker">
+                            <label for="photo-album-search">Добавить в альбом</label>
+                            <input id="photo-album-search" type="search" placeholder="Поиск альбомов" autocomplete="off">
+                            <div id="photo-album-results" class="photo-album-results"></div>
+                        </div>
                     </section>
                 </div>
             </div>

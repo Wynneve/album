@@ -22,6 +22,8 @@
     const captionEditor = document.getElementById('caption-editor');
     const captionList = document.getElementById('caption-list');
     const albumsList = document.getElementById('photo-albums');
+    const albumSearchInput = document.getElementById('photo-album-search');
+    const albumResults = document.getElementById('photo-album-results');
 
     const fontOptions = ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Courier New'];
     const state = {
@@ -33,7 +35,8 @@
         pickingCaptionId: null,
         detailRequest: 0,
         listRequest: 0,
-        searchTimer: null
+        searchTimer: null,
+        albumSearchTimer: null
     };
 
     async function request(url, options = {}) {
@@ -419,16 +422,80 @@
             empty.className = 'photo-albums__empty';
             empty.textContent = 'Фотография пока не входит в альбомы.';
             albumsList.append(empty);
+        } else {
+            for (const album of albums) {
+                const item = document.createElement('li');
+                item.className = 'photo-album-item';
+                const link = document.createElement('a');
+                link.href = `/albums.php?hash=${encodeURIComponent(album.hash)}`;
+                link.textContent = album.topic;
+                const removeButton = makeButton('Удалить', 'caption-delete-button', async () => {
+                    const data = new FormData();
+                    data.set('action', 'detach_album');
+                    data.set('photo_id', String(state.selectedId));
+                    data.set('album_id', String(album.id));
+                    try {
+                        await postAction(data);
+                        await showPhoto(state.selectedId);
+                        await searchAlbums();
+                        showActionMessage('Фотография удалена из альбома.');
+                    } catch (error) {
+                        showActionMessage(error.message, true);
+                    }
+                });
+                item.append(link, removeButton);
+                albumsList.append(item);
+            }
+        }
+        albumSearchInput.value = '';
+        searchAlbums();
+    }
+
+    async function searchAlbums() {
+        if (!state.selectedId) {
+            albumResults.replaceChildren();
             return;
         }
-
-        for (const album of albums) {
-            const item = document.createElement('li');
-            const link = document.createElement('a');
-            link.href = `/albums.php?hash=${encodeURIComponent(album.hash)}`;
-            link.textContent = album.topic;
-            item.append(link);
-            albumsList.append(item);
+        const params = new URLSearchParams({
+            api: 'albums',
+            photo_id: String(state.selectedId),
+            q: albumSearchInput.value.trim()
+        });
+        try {
+            const result = await request(`/api/photos.php?${params}`);
+            albumResults.replaceChildren();
+            const available = result.albums.filter((album) => !album.is_attached);
+            if (available.length === 0) {
+                const empty = document.createElement('p');
+                empty.className = 'photo-album-results__empty';
+                empty.textContent = 'Подходящих альбомов нет.';
+                albumResults.append(empty);
+                return;
+            }
+            for (const album of available) {
+                const item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'photo-album-result';
+                item.textContent = album.topic;
+                item.title = `Добавить в альбом «${album.topic}»`;
+                item.addEventListener('click', async () => {
+                    const data = new FormData();
+                    data.set('action', 'attach_album');
+                    data.set('photo_id', String(state.selectedId));
+                    data.set('album_id', String(album.id));
+                    try {
+                        await postAction(data);
+                        await showPhoto(state.selectedId);
+                        showActionMessage('Фотография добавлена в альбом.');
+                    } catch (error) {
+                        showActionMessage(error.message, true);
+                    }
+                });
+                albumResults.append(item);
+            }
+        } catch (error) {
+            albumResults.replaceChildren();
+            showActionMessage(error.message, true);
         }
     }
 
@@ -516,7 +583,8 @@
     searchForm.addEventListener('submit', (event) => {
         event.preventDefault();
         window.clearTimeout(state.searchTimer);
-        loadPhotos();
+        const preferredPhotoId = Number(new URLSearchParams(window.location.search).get('id'));
+        loadPhotos({ preferredId: Number.isInteger(preferredPhotoId) && preferredPhotoId > 0 ? preferredPhotoId : null });
     });
 
     searchInput.addEventListener('input', () => {
@@ -525,6 +593,10 @@
     });
 
     onlyMineInput.addEventListener('change', () => loadPhotos());
+    albumSearchInput.addEventListener('input', () => {
+        window.clearTimeout(state.albumSearchTimer);
+        state.albumSearchTimer = window.setTimeout(searchAlbums, 200);
+    });
     captionsVisibleInput.addEventListener('change', () => {
         state.captionsVisible = captionsVisibleInput.checked;
         renderOverlays();
