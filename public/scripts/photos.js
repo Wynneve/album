@@ -431,7 +431,7 @@
                 const item = document.createElement('li');
                 item.className = 'photo-album-item';
                 const link = document.createElement('a');
-                link.href = `/albums.php?hash=${encodeURIComponent(album.hash)}`;
+                link.href = `/albums.php?id=${encodeURIComponent(album.id)}`;
                 link.textContent = album.topic;
                 const removeButton = makeButton('Отвязать', 'caption-delete-button', async () => {
                     const data = new FormData();
@@ -640,7 +640,9 @@
             const result = await postAction(data);
             searchInput.value = '';
             await loadPhotos({ preferredId: result.id });
-            showActionMessage('Фотография добавлена.');
+            showActionMessage(result.existing
+                ? 'Такая фотография уже есть — открыта существующая.'
+                : 'Фотография добавлена.');
         } catch (error) {
             showActionMessage(error.message, true);
         } finally {

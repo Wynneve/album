@@ -80,7 +80,6 @@ $serializeAlbum = static function (Album $album) use ($displayName, $userId, $re
     return [
         'id' => (int) $album->id,
         'topic' => (string) $album->topic,
-        'hash' => (string) $album->hash,
         'is_public' => (bool) $album->is_public,
         'is_mine' => (int) $album->author_id === $userId,
         'author' => $displayName($album->author),
@@ -147,7 +146,6 @@ if($apiAction !== null) {
             return [
                 'id' => (int) $album->id,
                 'topic' => (string) $album->topic,
-                'hash' => (string) $album->hash,
                 'is_public' => (bool) $album->is_public,
                 'is_mine' => (int) $album->author_id === $userId,
                 'author' => $displayName($album->author),
@@ -163,15 +161,7 @@ if($apiAction !== null) {
     }
 
     if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'details') {
-        $hash = $_GET['hash'] ?? null;
-        if(is_string($hash) && $hash !== '') {
-            $album = Album::where('hash', $hash)->first();
-            if(!$album || (!$album->is_public && (int) $album->author_id !== $userId)) {
-                $respond(['error' => 'Альбом не найден.'], 404);
-            }
-        } else {
-            $album = $findVisibleAlbum($readId($_GET['id'] ?? null));
-        }
+        $album = $findVisibleAlbum($readId($_GET['id'] ?? null));
         $album->load('author:id,callsign,name');
         $respond($serializeAlbum($album));
     }
@@ -195,10 +185,9 @@ if($apiAction !== null) {
                 'topic' => $topic,
                 'author_id' => $userId,
                 'is_public' => $isPublic === '1',
-                'hash' => bin2hex(random_bytes(16)),
                 'cover_id' => null,
             ]);
-            $respond(['id' => (int) $album->id, 'hash' => (string) $album->hash], 201);
+            $respond(['id' => (int) $album->id], 201);
         }
 
         if($action === 'update') {

@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $topic
  * @property int $author_id
  * @property bool $is_public
- * @property string $hash
  * @property int|null $cover_id
  * @property-read User|null $author
  * @property-read Photo|null $cover
@@ -21,7 +20,7 @@ class Album extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['topic', 'author_id', 'is_public', 'hash', 'cover_id'];
+    protected $fillable = ['topic', 'author_id', 'is_public', 'cover_id'];
     protected $casts = ['is_public' => 'boolean'];
 
     public function author(): BelongsTo

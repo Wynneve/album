@@ -74,7 +74,6 @@ $serializePhoto = static function (Photo $photo) use ($displayName, $userId): ar
         ->map(static fn (Album $album): array => [
             'id' => (int) $album->id,
             'topic' => (string) $album->topic,
-            'hash' => (string) $album->hash,
         ])
         ->values()
         ->all();
@@ -214,7 +213,7 @@ if($apiAction !== null) {
         $photo = Photo::with([
             'uploader:id,callsign,name',
             'captions.writer:id,callsign,name',
-            'albums:id,topic,author_id,is_public,hash',
+            'albums:id,topic,author_id,is_public',
         ])->find($photoId);
 
         if(!$photo || (!$photo->is_public && (int) $photo->uploader_id !== $userId)) {
@@ -262,7 +261,6 @@ if($apiAction !== null) {
         $albums = $query->orderBy('topic')->forPage($page, $pageSize)->get()->map(static fn (Album $album): array => [
             'id' => (int) $album->id,
             'topic' => (string) $album->topic,
-            'hash' => (string) $album->hash,
             'author' => $displayName($album->author),
             'is_attached' => in_array((int) $album->id, $photoAlbumIds, true),
         ])->values()->all();
@@ -334,8 +332,12 @@ if($apiAction !== null) {
             if(!is_string($hash)) {
                 $respond(['error' => 'Не удалось проверить файл.'], 500);
             }
-            if(Photo::where('hash', $hash)->exists()) {
-                $respond(['error' => 'Такая фотография уже загружена.'], 409);
+            $existingPhoto = Photo::where('hash', $hash)->first();
+            if($existingPhoto) {
+                if(!$existingPhoto->is_public && (int) $existingPhoto->uploader_id !== $userId) {
+                    $respond(['error' => 'Такая фотография уже существует, но недоступна вам.'], 409);
+                }
+                $respond(['id' => (int) $existingPhoto->id, 'existing' => true]);
             }
 
             $directory = PhotoStorage::directory();
@@ -369,7 +371,11 @@ if($apiAction !== null) {
             } catch(QueryException $exception) {
                 PhotoStorage::delete($filename);
                 if((int) ($exception->errorInfo[1] ?? 0) === 1062) {
-                    $respond(['error' => 'Такая фотография уже загружена.'], 409);
+                    $existingPhoto = Photo::where('hash', $hash)->first();
+                    if($existingPhoto && ($existingPhoto->is_public || (int) $existingPhoto->uploader_id === $userId)) {
+                        $respond(['id' => (int) $existingPhoto->id, 'existing' => true]);
+                    }
+                    $respond(['error' => 'Такая фотография уже существует, но недоступна вам.'], 409);
                 }
 
                 throw $exception;

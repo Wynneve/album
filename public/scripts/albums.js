@@ -335,11 +335,9 @@
     });
     onlyMineInput.addEventListener('change', () => loadAlbums());
 
-    const hash = new URLSearchParams(window.location.search).get('hash');
-    if (hash) {
-        request(`/api/albums.php?api=details&hash=${encodeURIComponent(hash)}`)
-            .then((album) => loadAlbums(1, album.id))
-            .catch(() => loadAlbums());
+    const requestedAlbumId = Number(new URLSearchParams(window.location.search).get('id'));
+    if (Number.isInteger(requestedAlbumId) && requestedAlbumId > 0) {
+        loadAlbums(1, requestedAlbumId);
     } else {
         loadAlbums();
     }
