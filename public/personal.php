@@ -45,7 +45,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
         unset($_SESSION['userId']);
         session_regenerate_id(true);
         foreach($photoFiles as $photoFile) {
-            PhotoStorage::delete((string) $photoFile);
+            PhotoStorage::deleteIfUnreferenced((string) $photoFile);
         }
         header('Location: /login.php');
         exit;

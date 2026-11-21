@@ -333,32 +333,35 @@ if($apiAction !== null) {
                 $respond(['error' => 'Не удалось проверить файл.'], 500);
             }
             $existingPhoto = Photo::where('hash', $hash)->first();
-            if($existingPhoto) {
-                if(!$existingPhoto->is_public && (int) $existingPhoto->uploader_id !== $userId) {
-                    $respond(['error' => 'Такая фотография уже существует, но недоступна вам.'], 409);
+            $storedExistingFile = $existingPhoto !== null;
+            if($storedExistingFile) {
+                $filename = (string) $existingPhoto->file;
+                $existingPath = PhotoStorage::path($filename);
+                if($existingPath === null || !is_file($existingPath)) {
+                    error_log('Photo upload failed: existing photo row points to a missing file.');
+                    $respond(['error' => 'Файл существующей фотографии отсутствует на сервере.'], 500);
                 }
-                $respond(['id' => (int) $existingPhoto->id, 'existing' => true]);
-            }
+            } else {
+                $directory = PhotoStorage::directory();
+                if(!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+                    $error = error_get_last();
+                    error_log('Photo upload failed: unable to create upload directory.'
+                        . (isset($error['message']) ? ' ' . $error['message'] : ''));
+                    $respond(['error' => 'Не удалось подготовить папку для фотографий. Проверьте права доступа на сервере.'], 500);
+                }
+                if(!is_writable($directory)) {
+                    error_log('Photo upload failed: upload directory is not writable by PHP-FPM.');
+                    $respond(['error' => 'Папка для фотографий недоступна для записи. Проверьте права доступа на сервере.'], 500);
+                }
 
-            $directory = PhotoStorage::directory();
-            if(!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
-                $error = error_get_last();
-                error_log('Photo upload failed: unable to create upload directory.'
-                    . (isset($error['message']) ? ' ' . $error['message'] : ''));
-                $respond(['error' => 'Не удалось подготовить папку для фотографий. Проверьте права доступа на сервере.'], 500);
-            }
-            if(!is_writable($directory)) {
-                error_log('Photo upload failed: upload directory is not writable by PHP-FPM.');
-                $respond(['error' => 'Папка для фотографий недоступна для записи. Проверьте права доступа на сервере.'], 500);
-            }
-
-            $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
-            $destination = $directory . DIRECTORY_SEPARATOR . $filename;
-            if(!@move_uploaded_file($file['tmp_name'], $destination)) {
-                $error = error_get_last();
-                error_log('Photo upload failed: unable to move uploaded file.'
-                    . (isset($error['message']) ? ' ' . $error['message'] : ''));
-                $respond(['error' => 'Не удалось сохранить фотографию. Проверьте права доступа и свободное место на сервере.'], 500);
+                $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+                $destination = $directory . DIRECTORY_SEPARATOR . $filename;
+                if(!@move_uploaded_file($file['tmp_name'], $destination)) {
+                    $error = error_get_last();
+                    error_log('Photo upload failed: unable to move uploaded file.'
+                        . (isset($error['message']) ? ' ' . $error['message'] : ''));
+                    $respond(['error' => 'Не удалось сохранить фотографию. Проверьте права доступа и свободное место на сервере.'], 500);
+                }
             }
 
             try {
@@ -369,19 +372,16 @@ if($apiAction !== null) {
                     'is_public' => true,
                 ]);
             } catch(QueryException $exception) {
-                PhotoStorage::delete($filename);
-                if((int) ($exception->errorInfo[1] ?? 0) === 1062) {
-                    $existingPhoto = Photo::where('hash', $hash)->first();
-                    if($existingPhoto && ($existingPhoto->is_public || (int) $existingPhoto->uploader_id === $userId)) {
-                        $respond(['id' => (int) $existingPhoto->id, 'existing' => true]);
-                    }
-                    $respond(['error' => 'Такая фотография уже существует, но недоступна вам.'], 409);
+                if(!$storedExistingFile) {
+                    PhotoStorage::deleteIfUnreferenced($filename);
                 }
-
                 throw $exception;
             }
 
-            $respond(['id' => (int) $photo->id], 201);
+            $respond([
+                'id' => (int) $photo->id,
+                'shared_file' => $storedExistingFile,
+            ], 201);
         }
 
         if($action === 'update_photo') {
@@ -400,7 +400,7 @@ if($apiAction !== null) {
             $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
             $file = (string) $photo->file;
             $photo->delete();
-            PhotoStorage::delete($file);
+            PhotoStorage::deleteIfUnreferenced($file);
             $respond(['deleted' => true]);
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Photo;
 use RuntimeException;
 
 final class PhotoStorage
@@ -32,11 +33,17 @@ final class PhotoStorage
         return self::directory() . DIRECTORY_SEPARATOR . $filename;
     }
 
-    public static function delete(string $file): void
+    public static function deleteIfUnreferenced(string $file): void
     {
         $path = self::path($file);
         if($path === null) {
             throw new RuntimeException('Photo file path is invalid or outside the uploads directory.');
+        }
+
+        $normalized = ltrim(str_replace('\\', '/', $file), '/');
+        $filename = basename($normalized);
+        if(Photo::whereIn('file', [$filename, 'uploads/' . $filename])->exists()) {
+            return;
         }
 
         if(is_file($path) && !unlink($path)) {

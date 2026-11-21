@@ -640,8 +640,8 @@
             const result = await postAction(data);
             searchInput.value = '';
             await loadPhotos({ preferredId: result.id });
-            showActionMessage(result.existing
-                ? 'Такая фотография уже есть — открыта существующая.'
+            showActionMessage(result.shared_file
+                ? 'Файл уже хранится на сервере; создана новая запись фотографии.'
                 : 'Фотография добавлена.');
         } catch (error) {
             showActionMessage(error.message, true);
