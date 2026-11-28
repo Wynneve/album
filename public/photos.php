@@ -40,21 +40,26 @@ if(empty($USER)) {
                     <input id="photo-only-documents" type="checkbox">
                     Документы
                 </label>
+                <label class="photo-only-mine">
+                    <input id="photo-only-videos" type="checkbox">
+                    Видео
+                </label>
             </div>
 
-            <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
+            <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/ogg" hidden>
             <button id="photo-upload-button" class="photo-add-button" type="button">Добавить...</button>
             <p id="photo-list-message" class="photo-message" role="status"></p>
             <div id="photo-list" class="photo-list" aria-live="polite"></div>
             <nav id="photo-pagination" class="photo-pagination" aria-label="Страницы фотографий" hidden></nav>
         </section>
 
-        <section class="photos-panel photos-detail" aria-label="Просмотр фотографии">
-            <p id="photo-empty-state" class="photo-empty-state">Выберите фотографию из списка.</p>
+        <section class="photos-panel photos-detail" aria-label="Просмотр медиафайла">
+            <p id="photo-empty-state" class="photo-empty-state">Выберите медиафайл из списка.</p>
             <div id="photo-selected" hidden>
                 <div id="photo-viewer" class="photo-viewer">
                     <div id="photo-stage" class="photo-stage">
                         <img id="selected-photo" alt="">
+                        <video id="selected-video" controls playsinline preload="metadata" hidden></video>
                         <div id="caption-overlays" class="caption-overlays"></div>
                     </div>
                 </div>
@@ -62,7 +67,7 @@ if(empty($USER)) {
                 <div class="photo-toolbar">
                     <label class="photo-public-toggle">
                         <input id="photo-public" type="checkbox">
-                        Публичное
+                        Публичная
                     </label>
                     <label id="photo-document-toggle" class="photo-public-toggle">
                         <input id="photo-is-document" type="checkbox">
@@ -73,7 +78,7 @@ if(empty($USER)) {
                         Показывать подписи
                     </label>
                     <span id="photo-owner" class="photo-owner"></span>
-                    <button id="photo-delete" class="photo-delete-button" type="button">Удалить фотографию</button>
+                    <button id="photo-delete" class="photo-delete-button" type="button">Удалить медиафайл</button>
                 </div>
                 <div class="photo-subcolumns">
                     <section class="photo-subpanel" aria-labelledby="captions-title">

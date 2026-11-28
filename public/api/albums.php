@@ -88,6 +88,7 @@ $serializeAlbum = static function (Album $album) use ($displayName, $userId, $re
             'id' => (int) $photo->id,
             'file_url' => PhotoStorage::url((int) $photo->id),
             'uploader' => $displayName($photo->uploader),
+            'is_video' => (bool) $photo->is_video,
         ])->values()->all(),
     ];
 };
@@ -138,11 +139,15 @@ if($apiAction !== null) {
                             ->where(static function ($matches) use ($pattern): void {
                                 $matches->where(static function ($captionMatches) use ($pattern): void {
                                     $captionMatches->where('is_document', false)
+                                        ->where('is_video', false)
                                         ->whereHas('captions', static function ($captions) use ($pattern): void {
                                             $captions->where('text', 'like', $pattern);
                                         });
-                                })->orWhere(static function ($documentMatches) use ($pattern): void {
-                                    $documentMatches->where('is_document', true)
+                                })->orWhere(static function ($contentMatches) use ($pattern): void {
+                                    $contentMatches->where(static function ($contentTypes): void {
+                                        $contentTypes->where('is_document', true)
+                                            ->orWhere('is_video', true);
+                                    })
                                         ->where('content', 'like', $pattern);
                                 });
                             });
@@ -167,6 +172,7 @@ if($apiAction !== null) {
                 'is_mine' => (int) $album->author_id === $userId,
                 'author' => $displayName($album->author),
                 'cover_url' => $cover ? PhotoStorage::url((int) $cover->id) : null,
+                'cover_is_video' => (bool) ($cover && $cover->is_video),
             ];
         })->values()->all();
 

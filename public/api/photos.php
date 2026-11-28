@@ -57,7 +57,7 @@ $displayName = static function (?User $user): string {
 
 $serializePhoto = static function (Photo $photo) use ($displayName, $userId): array {
     $captions = [];
-    if(!$photo->is_document) {
+    if(!$photo->is_document && !$photo->is_video) {
         $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId): array {
             return [
                 'id' => (int) $caption->id,
@@ -86,6 +86,7 @@ $serializePhoto = static function (Photo $photo) use ($displayName, $userId): ar
         'file_url' => PhotoStorage::url((int) $photo->id),
         'is_public' => (bool) $photo->is_public,
         'is_document' => (bool) $photo->is_document,
+        'is_video' => (bool) $photo->is_video,
         'content' => (string) $photo->content,
         'is_mine' => (int) $photo->uploader_id === $userId,
         'uploader' => $displayName($photo->uploader),
@@ -117,8 +118,8 @@ $findOwnedPhoto = static function (int $photoId) use ($respond, $userId): Photo 
 
 $findCaptionPhoto = static function (int $photoId) use ($findVisiblePhoto, $respond): Photo {
     $photo = $findVisiblePhoto($photoId);
-    if($photo->is_document) {
-        $respond(['error' => 'У документа нельзя добавлять подписи. Используйте поле описания документа.'], 409);
+    if($photo->is_document || $photo->is_video) {
+        $respond(['error' => 'Для этого медиафайла подписи недоступны. Используйте поле описания.'], 409);
     }
     return $photo;
 };
@@ -155,11 +156,12 @@ if($apiAction !== null) {
         $search = $_GET['q'] ?? '';
         $mine = $_GET['mine'] ?? '0';
         $documents = $_GET['documents'] ?? '0';
+        $videos = $_GET['videos'] ?? '0';
         $page = filter_var($_GET['page'] ?? '1', FILTER_VALIDATE_INT);
-
         if(!is_string($search) || strlen($search) > 500
             || !is_string($mine) || !in_array($mine, ['0', '1'], true)
-            || !is_string($documents) || !in_array($documents, ['0', '1'], true)) {
+            || !is_string($documents) || !in_array($documents, ['0', '1'], true)
+            || !is_string($videos) || !in_array($videos, ['0', '1'], true)) {
             $respond(['error' => 'Некорректные параметры поиска.'], 400);
         }
         if($page === false || $page < 1) {
@@ -175,8 +177,19 @@ if($apiAction !== null) {
         if($mine === '1') {
             $query->where('uploader_id', $userId);
         }
-        if($documents === '1') {
-            $query->where('is_document', true);
+        if($documents === '1' || $videos === '1') {
+            $query->where(static function ($mediaTypes) use ($documents, $videos): void {
+                if($documents === '1') {
+                    $mediaTypes->where('is_document', true);
+                }
+                if($videos === '1') {
+                    if($documents === '1') {
+                        $mediaTypes->orWhere('is_video', true);
+                    } else {
+                        $mediaTypes->where('is_video', true);
+                    }
+                }
+            });
         }
 
         $search = trim($search);
@@ -186,6 +199,7 @@ if($apiAction !== null) {
                 $matching
                     ->where(static function ($captionMatches) use ($pattern): void {
                         $captionMatches->where('is_document', false)
+                            ->where('is_video', false)
                             ->whereHas('captions', static function ($captions) use ($pattern): void {
                                 $captions
                                     ->where('text', 'like', $pattern)
@@ -196,7 +210,10 @@ if($apiAction !== null) {
                             });
                     })
                     ->orWhere(static function ($documentMatches) use ($pattern): void {
-                        $documentMatches->where('is_document', true)
+                        $documentMatches->where(static function ($contentTypes): void {
+                            $contentTypes->where('is_document', true)
+                                ->orWhere('is_video', true);
+                        })
                             ->where('content', 'like', $pattern);
                     })
                     ->orWhereHas('uploader', static function ($uploader) use ($pattern): void {
@@ -223,6 +240,7 @@ if($apiAction !== null) {
             'file_url' => PhotoStorage::url((int) $photo->id),
             'uploader' => $displayName($photo->uploader),
             'is_mine' => (int) $photo->uploader_id === $userId,
+            'is_video' => (bool) $photo->is_video,
         ])->values()->all();
 
         $respond([
@@ -290,11 +308,15 @@ if($apiAction !== null) {
                             ->where(static function ($matches) use ($pattern): void {
                                 $matches->where(static function ($captionMatches) use ($pattern): void {
                                     $captionMatches->where('is_document', false)
+                                        ->where('is_video', false)
                                         ->whereHas('captions', static function ($captions) use ($pattern): void {
                                             $captions->where('text', 'like', $pattern);
                                         });
                                 })->orWhere(static function ($documentMatches) use ($pattern): void {
-                                    $documentMatches->where('is_document', true)
+                                    $documentMatches->where(static function ($contentTypes): void {
+                                        $contentTypes->where('is_document', true)
+                                            ->orWhere('is_video', true);
+                                    })
                                         ->where('content', 'like', $pattern);
                                 });
                             });
@@ -363,20 +385,23 @@ if($apiAction !== null) {
                 $respond(['error' => 'Некорректный загруженный файл.'], 400);
             }
 
-            $imageInfo = @getimagesize($file['tmp_name']);
+            $mediaInfo = PhotoStorage::mediaInfo($file['tmp_name']);
             $extensions = [
                 'image/jpeg' => 'jpg',
                 'image/png' => 'png',
                 'image/gif' => 'gif',
                 'image/webp' => 'webp',
+                'video/mp4' => 'mp4',
+                'video/webm' => 'webm',
+                'video/ogg' => 'ogv',
             ];
-            $mime = is_array($imageInfo) ? ($imageInfo['mime'] ?? '') : '';
-            if(!isset($extensions[$mime])) {
-                $respond(['error' => 'Поддерживаются только JPEG, PNG, GIF и WebP.'], 415);
+            if($mediaInfo === null || !isset($extensions[$mediaInfo['mime']])) {
+                $respond(['error' => 'Поддерживаются изображения JPEG, PNG, GIF, WebP и видео MP4, WebM, Ogg.'], 415);
             }
-            if($imageInfo[0] * $imageInfo[1] > 50000000) {
+            if(!$mediaInfo['is_video'] && $mediaInfo['width'] * $mediaInfo['height'] > 50000000) {
                 $respond(['error' => 'Размер изображения не должен превышать 50 мегапикселей.'], 413);
             }
+            $isVideo = $mediaInfo['is_video'];
 
             $hash = hash_file('sha256', $file['tmp_name']);
             if(!is_string($hash)) {
@@ -389,7 +414,7 @@ if($apiAction !== null) {
                 $existingPath = PhotoStorage::path($filename);
                 if($existingPath === null || !is_file($existingPath)) {
                     error_log('Photo upload failed: existing photo row points to a missing file.');
-                    $respond(['error' => 'Файл существующей фотографии отсутствует на сервере.'], 500);
+                    $respond(['error' => 'Файл существующего медиафайла отсутствует на сервере.'], 500);
                 }
             } else {
                 $directory = PhotoStorage::directory();
@@ -397,20 +422,20 @@ if($apiAction !== null) {
                     $error = error_get_last();
                     error_log('Photo upload failed: unable to create upload directory.'
                         . (isset($error['message']) ? ' ' . $error['message'] : ''));
-                    $respond(['error' => 'Не удалось подготовить папку для фотографий. Проверьте права доступа на сервере.'], 500);
+                    $respond(['error' => 'Не удалось подготовить папку для медиафайлов. Проверьте права доступа на сервере.'], 500);
                 }
                 if(!is_writable($directory)) {
                     error_log('Photo upload failed: upload directory is not writable by PHP-FPM.');
-                    $respond(['error' => 'Папка для фотографий недоступна для записи. Проверьте права доступа на сервере.'], 500);
+                    $respond(['error' => 'Папка для медиафайлов недоступна для записи. Проверьте права доступа на сервере.'], 500);
                 }
 
-                $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mime];
+                $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mediaInfo['mime']];
                 $destination = $directory . DIRECTORY_SEPARATOR . $filename;
                 if(!@move_uploaded_file($file['tmp_name'], $destination)) {
                     $error = error_get_last();
                     error_log('Photo upload failed: unable to move uploaded file.'
                         . (isset($error['message']) ? ' ' . $error['message'] : ''));
-                    $respond(['error' => 'Не удалось сохранить фотографию. Проверьте права доступа и свободное место на сервере.'], 500);
+                    $respond(['error' => 'Не удалось сохранить медиафайл. Проверьте права доступа и свободное место на сервере.'], 500);
                 }
             }
 
@@ -420,6 +445,7 @@ if($apiAction !== null) {
                     'uploader_id' => $userId,
                     'hash' => $hash,
                     'is_public' => true,
+                    'is_video' => $isVideo,
                 ]);
             } catch(QueryException $exception) {
                 if(!$storedExistingFile) {
@@ -431,6 +457,7 @@ if($apiAction !== null) {
             $respond([
                 'id' => (int) $photo->id,
                 'shared_file' => $storedExistingFile,
+                'is_video' => $isVideo,
             ], 201);
         }
 
@@ -444,6 +471,10 @@ if($apiAction !== null) {
             }
 
             $photo->is_public = $isPublic === '1';
+            if($photo->is_video && $isDocument === '1') {
+                $respond(['error' => 'Видео использует собственное описание и не может быть документом.'], 409);
+            }
+
             $photo->is_document = $isDocument === '1';
             $photo->save();
             $respond([
@@ -455,11 +486,11 @@ if($apiAction !== null) {
         if($action === 'update_content') {
             $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
             $content = $_POST['content'] ?? null;
-            if(!$photo->is_document) {
-                $respond(['error' => 'Описание доступно только для фотографий-документов.'], 409);
+            if(!$photo->is_document && !$photo->is_video) {
+                $respond(['error' => 'Описание доступно только для документов и видео.'], 409);
             }
             if(!is_string($content) || strlen($content) > 16000) {
-                $respond(['error' => 'Описание документа должно быть не длиннее 4000 символов.'], 400);
+                $respond(['error' => 'Описание должно быть не длиннее 4000 символов.'], 400);
             }
 
             $photo->content = $content;

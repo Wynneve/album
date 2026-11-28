@@ -1,0 +1,2 @@
+ALTER TABLE photos
+    ADD COLUMN is_video BOOLEAN NOT NULL DEFAULT 0 AFTER is_document;

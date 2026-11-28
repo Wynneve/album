@@ -335,13 +335,33 @@
     border-color: #2563eb;
 }
 
-.photo-thumb img {
-    display: block;
-    width: 100%;
+.photo-thumb__preview {
+    position: relative;
+    overflow: hidden;
     aspect-ratio: 4 / 3;
     border-radius: 0.25rem;
     background: #e5e7eb;
+}
+
+.photo-thumb__preview img,
+.photo-thumb__preview video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #e5e7eb;
     object-fit: cover;
+}
+
+.media-type-badge {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    padding: 0.2rem 0.4rem;
+    border-radius: 0.25rem;
+    background: rgb(17 24 39 / 75%);
+    color: #fff;
+    font-size: 0.72rem;
+    line-height: 1.2;
 }
 
 .photo-thumb__label,
@@ -429,11 +449,17 @@
     line-height: 0;
 }
 
-.photo-stage > img {
+.photo-stage > img,
+.photo-stage > video {
     display: block;
     max-width: 100%;
     max-height: 70vh;
     object-fit: contain;
+}
+
+.photo-stage > img[hidden],
+.photo-stage > video[hidden] {
+    display: none;
 }
 
 .photo-stage.is-picking {
@@ -735,6 +761,7 @@
 }
 
 .album-thumb__cover {
+    position: relative;
     display: grid;
     width: 100%;
     aspect-ratio: 4 / 3;
@@ -746,7 +773,9 @@
     font-size: 0.8rem;
 }
 
-.album-thumb__cover img {
+.album-thumb__cover img,
+.album-thumb__cover video {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -839,7 +868,12 @@
     display: block;
 }
 
-.album-photo-card img {
+.album-photo-card__media {
+    position: relative;
+}
+
+.album-photo-card__media img,
+.album-photo-card__media video {
     display: block;
     width: 100%;
     aspect-ratio: 4 / 3;

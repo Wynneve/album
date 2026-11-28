@@ -3,6 +3,7 @@
     const searchInput = document.getElementById('photo-search');
     const onlyMineInput = document.getElementById('photo-only-mine');
     const onlyDocumentsInput = document.getElementById('photo-only-documents');
+    const onlyVideosInput = document.getElementById('photo-only-videos');
     const uploadInput = document.getElementById('photo-upload-input');
     const uploadButton = document.getElementById('photo-upload-button');
     const listElement = document.getElementById('photo-list');
@@ -13,6 +14,7 @@
     const selectedElement = document.getElementById('photo-selected');
     const stage = document.getElementById('photo-stage');
     const image = document.getElementById('selected-photo');
+    const video = document.getElementById('selected-video');
     const overlays = document.getElementById('caption-overlays');
     const positionHelp = document.getElementById('photo-position-help');
     const publicInput = document.getElementById('photo-public');
@@ -84,6 +86,7 @@
             q: searchInput.value.trim(),
             mine: onlyMineInput.checked ? '1' : '0',
             documents: onlyDocumentsInput.checked ? '1' : '0',
+            videos: onlyVideosInput.checked ? '1' : '0',
             page: String(page)
         });
         return `/api/photos.php?${params}`;
@@ -94,22 +97,38 @@
         button.type = 'button';
         button.className = 'photo-thumb';
         button.dataset.photoId = String(photo.id);
-        button.setAttribute('aria-label', `Фотография ${photo.id}, загрузил ${photo.uploader}`);
+        button.setAttribute('aria-label', `${photo.is_video ? 'Видео' : 'Фотография'} ${photo.id}, загрузил ${photo.uploader}`);
 
-        const thumbnail = document.createElement('img');
-        thumbnail.src = photo.file_url;
-        thumbnail.alt = '';
-        thumbnail.loading = 'lazy';
+        const preview = document.createElement('div');
+        preview.className = 'photo-thumb__preview';
+        if (photo.is_video) {
+            const thumbnail = document.createElement('video');
+            thumbnail.src = photo.file_url;
+            thumbnail.muted = true;
+            thumbnail.playsInline = true;
+            thumbnail.preload = 'metadata';
+            preview.append(thumbnail);
+            const badge = document.createElement('span');
+            badge.className = 'media-type-badge';
+            badge.textContent = 'Видео';
+            preview.append(badge);
+        } else {
+            const thumbnail = document.createElement('img');
+            thumbnail.src = photo.file_url;
+            thumbnail.alt = '';
+            thumbnail.loading = 'lazy';
+            preview.append(thumbnail);
+        }
 
         const label = document.createElement('span');
         label.className = 'photo-thumb__label';
-        label.textContent = `Фото #${photo.id}`;
+        label.textContent = `${photo.is_video ? 'Видео' : 'Фото'} #${photo.id}`;
 
         const owner = document.createElement('span');
         owner.className = 'photo-thumb__owner';
         owner.textContent = photo.uploader;
 
-        button.append(thumbnail, label, owner);
+        button.append(preview, label, owner);
         button.addEventListener('click', () => showPhoto(photo.id));
         return button;
     }
@@ -194,7 +213,7 @@
             listMessage.textContent = '';
 
             if (result.photos.length === 0) {
-                listMessage.textContent = 'Фотографии не найдены.';
+                listMessage.textContent = 'Материалы не найдены.';
                 clearPhoto();
                 return;
             }
@@ -332,15 +351,16 @@
         return form;
     }
 
-    function makeDocumentContentForm(photo) {
+    function makeMediaContentForm(photo) {
         const form = document.createElement('form');
-        form.className = 'caption-form document-content-form';
+        form.className = 'caption-form media-content-form';
 
         const content = document.createElement('textarea');
         content.name = 'content';
         content.rows = 6;
         content.maxLength = 4000;
-        content.setAttribute('aria-label', 'Описание документа');
+        const descriptionLabel = photo.is_video ? 'Описание видео' : 'Описание документа';
+        content.setAttribute('aria-label', descriptionLabel);
         content.value = photo.content;
 
         const actions = document.createElement('div');
@@ -361,7 +381,7 @@
             try {
                 await postAction(data);
                 state.selected.content = content.value;
-                showActionMessage('Описание документа сохранено.');
+                showActionMessage(`${descriptionLabel} сохранено.`);
             } catch (error) {
                 showActionMessage(error.message, true);
                 saveButton.disabled = false;
@@ -576,30 +596,47 @@
         captionEditor.replaceChildren();
         updateSelectedThumb();
 
-        image.alt = `Фотография #${photo.id}`;
-        image.src = photo.file_url;
-        image.onerror = () => showActionMessage('Не удалось загрузить файл фотографии.', true);
+        image.alt = `Медиафайл #${photo.id}`;
+        if (photo.is_video) {
+            image.removeAttribute('src');
+            image.hidden = true;
+            video.hidden = false;
+            video.src = photo.file_url;
+            video.load();
+        } else {
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            video.hidden = true;
+            image.hidden = false;
+            image.src = photo.file_url;
+        }
+        image.onerror = () => showActionMessage('Не удалось загрузить изображение.', true);
         ownerLabel.textContent = `Загрузил: ${photo.uploader}`;
         publicInput.checked = photo.is_public;
         publicInput.disabled = !photo.is_mine;
         documentInput.checked = photo.is_document;
         documentInput.disabled = !photo.is_mine;
-        documentToggle.hidden = false;
-        captionsTitle.textContent = photo.is_document ? 'Описание документа' : 'Подписи';
-        addCaptionButton.hidden = photo.is_document;
-        captionsVisibleInput.closest('label').hidden = photo.is_document;
-        captionList.hidden = photo.is_document;
+        documentToggle.hidden = photo.is_video;
+        const usesContent = photo.is_document || photo.is_video;
+        captionsTitle.textContent = photo.is_video
+            ? 'Описание видео'
+            : (photo.is_document ? 'Описание документа' : 'Подписи');
+        addCaptionButton.hidden = usesContent;
+        captionsVisibleInput.closest('label').hidden = usesContent;
+        captionList.hidden = usesContent;
         captionsVisibleInput.checked = state.captionsVisible;
         deletePhotoButton.hidden = !photo.is_mine;
 
-        if (photo.is_document) {
+        if (usesContent) {
             captionList.replaceChildren();
             if (photo.is_mine) {
-                captionEditor.append(makeDocumentContentForm(photo));
+                captionEditor.append(makeMediaContentForm(photo));
             } else {
                 const content = document.createElement('p');
                 content.className = 'document-content';
-                content.textContent = photo.content || 'Описание документа не добавлено.';
+                const descriptionLabel = photo.is_video ? 'Описание видео' : 'Описание документа';
+                content.textContent = photo.content || `${descriptionLabel} не добавлено.`;
                 captionEditor.append(content);
             }
         } else {
@@ -677,6 +714,7 @@
 
     onlyMineInput.addEventListener('change', () => loadPhotos());
     onlyDocumentsInput.addEventListener('change', () => loadPhotos());
+    onlyVideosInput.addEventListener('change', () => loadPhotos());
     albumSearchInput.addEventListener('input', () => {
         window.clearTimeout(state.albumSearchTimer);
         state.albumSearchTimer = window.setTimeout(searchAlbums, 200);
@@ -686,6 +724,7 @@
         renderOverlays();
     });
     image.addEventListener('load', renderOverlays);
+    video.addEventListener('error', () => showActionMessage('Не удалось загрузить видео.', true));
 
     uploadButton.addEventListener('click', () => uploadInput.click());
     uploadInput.addEventListener('change', async () => {
@@ -698,14 +737,16 @@
         data.set('action', 'upload');
         data.set('photo', file);
         uploadButton.disabled = true;
-        showActionMessage('Загрузка фотографии...');
+        showActionMessage(file.type.startsWith('video/') ? 'Загрузка видео...' : 'Загрузка фотографии...');
         try {
             const result = await postAction(data);
             searchInput.value = '';
+            onlyDocumentsInput.checked = false;
+            onlyVideosInput.checked = false;
             await loadPhotos({ preferredId: result.id });
             showActionMessage(result.shared_file
-                ? 'Файл уже хранится на сервере; создана новая запись фотографии.'
-                : 'Фотография добавлена.');
+                ? 'Файл уже хранится на сервере; создана новая запись медиафайла.'
+                : (result.is_video ? 'Видео добавлено.' : 'Фотография добавлена.'));
         } catch (error) {
             showActionMessage(error.message, true);
         } finally {
@@ -728,7 +769,7 @@
         try {
             await postAction(data);
             state.selected.is_public = value === '1';
-            showActionMessage('Видимость фотографии изменена.');
+            showActionMessage('Видимость медиафайла изменена.');
         } catch (error) {
             publicInput.checked = state.selected.is_public;
             showActionMessage(error.message, true);
@@ -768,7 +809,7 @@
 
     deletePhotoButton.addEventListener('click', async () => {
         if (!state.selected || !state.selected.is_mine
-            || !window.confirm('Удалить фотографию и связанные с ней подписи?')) {
+            || !window.confirm('Удалить медиафайл и все связанные с ним данные?')) {
             return;
         }
 
@@ -780,7 +821,7 @@
             await postAction(data);
             clearPhoto();
             await loadPhotos();
-            showActionMessage('Фотография удалена.');
+            showActionMessage('Медиафайл удалён.');
         } catch (error) {
             showActionMessage(error.message, true);
         } finally {

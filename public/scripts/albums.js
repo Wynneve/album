@@ -75,11 +75,24 @@
         const cover = document.createElement('div');
         cover.className = 'album-thumb__cover';
         if (album.cover_url) {
-            const image = document.createElement('img');
-            image.src = album.cover_url;
-            image.alt = '';
-            image.loading = 'lazy';
-            cover.append(image);
+            if (album.cover_is_video) {
+                const video = document.createElement('video');
+                video.src = album.cover_url;
+                video.muted = true;
+                video.playsInline = true;
+                video.preload = 'metadata';
+                cover.append(video);
+                const badge = document.createElement('span');
+                badge.className = 'media-type-badge';
+                badge.textContent = 'Видео';
+                cover.append(badge);
+            } else {
+                const image = document.createElement('img');
+                image.src = album.cover_url;
+                image.alt = '';
+                image.loading = 'lazy';
+                cover.append(image);
+            }
         } else {
             cover.textContent = 'Нет обложки';
         }
@@ -188,7 +201,7 @@
         if (album.photos.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'album-photo-grid__empty';
-            empty.textContent = 'В альбом пока не добавлены фотографии.';
+            empty.textContent = 'В альбом пока не добавлены медиафайлы.';
             photoGrid.append(empty);
             return;
         }
@@ -199,10 +212,27 @@
             const link = document.createElement('a');
             link.href = `/photos.php?id=${photo.id}`;
             link.className = 'album-photo-card__link';
-            const image = document.createElement('img');
-            image.src = photo.file_url;
-            image.alt = `Фотография #${photo.id}`;
-            link.append(image);
+            const media = document.createElement('div');
+            media.className = 'album-photo-card__media';
+            if (photo.is_video) {
+                const video = document.createElement('video');
+                video.src = photo.file_url;
+                video.muted = true;
+                video.playsInline = true;
+                video.preload = 'metadata';
+                media.append(video);
+                const badge = document.createElement('span');
+                badge.className = 'media-type-badge';
+                badge.textContent = 'Видео';
+                media.append(badge);
+            } else {
+                const image = document.createElement('img');
+                image.src = photo.file_url;
+                image.alt = `Медиафайл #${photo.id}`;
+                image.loading = 'lazy';
+                media.append(image);
+            }
+            link.append(media);
 
             if (album.is_mine) {
                 const coverButton = document.createElement('button');

@@ -7,6 +7,36 @@ use RuntimeException;
 
 final class PhotoStorage
 {
+    /**
+     * @return array{mime: string, is_video: bool, width: int|null, height: int|null}|null
+     */
+    public static function mediaInfo(string $path): ?array
+    {
+        $imageInfo = @getimagesize($path);
+        $imageMimeTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+        if(is_array($imageInfo) && in_array($imageInfo['mime'] ?? '', $imageMimeTypes, true)) {
+            return [
+                'mime' => $imageInfo['mime'],
+                'is_video' => false,
+                'width' => (int) $imageInfo[0],
+                'height' => (int) $imageInfo[1],
+            ];
+        }
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($path);
+        if(!is_string($mime) || !in_array($mime, ['video/mp4', 'video/webm', 'video/ogg'], true)) {
+            return null;
+        }
+
+        return [
+            'mime' => $mime,
+            'is_video' => true,
+            'width' => null,
+            'height' => null,
+        ];
+    }
+
     public static function directory(): string
     {
         return dirname(__DIR__, 2)
