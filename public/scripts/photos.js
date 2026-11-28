@@ -2,6 +2,7 @@
     const searchForm = document.getElementById('photo-search-form');
     const searchInput = document.getElementById('photo-search');
     const onlyMineInput = document.getElementById('photo-only-mine');
+    const onlyDocumentsInput = document.getElementById('photo-only-documents');
     const uploadInput = document.getElementById('photo-upload-input');
     const uploadButton = document.getElementById('photo-upload-button');
     const listElement = document.getElementById('photo-list');
@@ -15,12 +16,15 @@
     const overlays = document.getElementById('caption-overlays');
     const positionHelp = document.getElementById('photo-position-help');
     const publicInput = document.getElementById('photo-public');
+    const documentInput = document.getElementById('photo-is-document');
+    const documentToggle = document.getElementById('photo-document-toggle');
     const captionsVisibleInput = document.getElementById('photo-captions-visible');
     const ownerLabel = document.getElementById('photo-owner');
     const deletePhotoButton = document.getElementById('photo-delete');
     const addCaptionButton = document.getElementById('caption-add');
     const captionEditor = document.getElementById('caption-editor');
     const captionList = document.getElementById('caption-list');
+    const captionsTitle = document.getElementById('captions-title');
     const albumsList = document.getElementById('photo-albums');
     const albumSearchInput = document.getElementById('photo-album-search');
     const albumResults = document.getElementById('photo-album-results');
@@ -79,6 +83,7 @@
             api: 'list',
             q: searchInput.value.trim(),
             mine: onlyMineInput.checked ? '1' : '0',
+            documents: onlyDocumentsInput.checked ? '1' : '0',
             page: String(page)
         });
         return `/api/photos.php?${params}`;
@@ -327,6 +332,45 @@
         return form;
     }
 
+    function makeDocumentContentForm(photo) {
+        const form = document.createElement('form');
+        form.className = 'caption-form document-content-form';
+
+        const content = document.createElement('textarea');
+        content.name = 'content';
+        content.rows = 6;
+        content.maxLength = 4000;
+        content.setAttribute('aria-label', 'Описание документа');
+        content.value = photo.content;
+
+        const actions = document.createElement('div');
+        actions.className = 'caption-form__actions';
+        const saveButton = document.createElement('button');
+        saveButton.type = 'submit';
+        saveButton.textContent = 'Сохранить';
+        actions.append(saveButton);
+        form.append(content, actions);
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const data = new FormData();
+            data.set('action', 'update_content');
+            data.set('photo_id', String(photo.id));
+            data.set('content', content.value);
+            saveButton.disabled = true;
+            try {
+                await postAction(data);
+                state.selected.content = content.value;
+                showActionMessage('Описание документа сохранено.');
+            } catch (error) {
+                showActionMessage(error.message, true);
+                saveButton.disabled = false;
+            }
+        });
+
+        return form;
+    }
+
     function renderCaptions(captions) {
         captionList.replaceChildren();
         if (captions.length === 0) {
@@ -538,11 +582,29 @@
         ownerLabel.textContent = `Загрузил: ${photo.uploader}`;
         publicInput.checked = photo.is_public;
         publicInput.disabled = !photo.is_mine;
+        documentInput.checked = photo.is_document;
+        documentInput.disabled = !photo.is_mine;
+        documentToggle.hidden = false;
+        captionsTitle.textContent = photo.is_document ? 'Описание документа' : 'Подписи';
+        addCaptionButton.hidden = photo.is_document;
+        captionsVisibleInput.closest('label').hidden = photo.is_document;
+        captionList.hidden = photo.is_document;
         captionsVisibleInput.checked = state.captionsVisible;
         deletePhotoButton.hidden = !photo.is_mine;
-        addCaptionButton.hidden = false;
 
-        renderCaptions(photo.captions);
+        if (photo.is_document) {
+            captionList.replaceChildren();
+            if (photo.is_mine) {
+                captionEditor.append(makeDocumentContentForm(photo));
+            } else {
+                const content = document.createElement('p');
+                content.className = 'document-content';
+                content.textContent = photo.content || 'Описание документа не добавлено.';
+                captionEditor.append(content);
+            }
+        } else {
+            renderCaptions(photo.captions);
+        }
         renderAlbums(photo.albums);
         renderOverlays();
     }
@@ -614,6 +676,7 @@
     });
 
     onlyMineInput.addEventListener('change', () => loadPhotos());
+    onlyDocumentsInput.addEventListener('change', () => loadPhotos());
     albumSearchInput.addEventListener('input', () => {
         window.clearTimeout(state.albumSearchTimer);
         state.albumSearchTimer = window.setTimeout(searchAlbums, 200);
@@ -673,6 +736,33 @@
             if (state.selected) {
                 publicInput.disabled = !state.selected.is_mine;
             }
+        }
+    });
+
+    documentInput.addEventListener('change', async () => {
+        if (!state.selected || !state.selected.is_mine) {
+            return;
+        }
+
+        const previousValue = state.selected.is_document;
+        const nextValue = documentInput.checked;
+        const data = new FormData();
+        data.set('action', 'update_photo');
+        data.set('photo_id', String(state.selectedId));
+        data.set('is_public', state.selected.is_public ? '1' : '0');
+        data.set('is_document', nextValue ? '1' : '0');
+        documentInput.disabled = true;
+        try {
+            await postAction(data);
+            await showPhoto(state.selectedId);
+            showActionMessage(nextValue
+                ? 'Фотография отмечена как документ.'
+                : 'Тип фотографии изменён.');
+        } catch (error) {
+            documentInput.checked = previousValue;
+            showActionMessage(error.message, true);
+        } finally {
+            documentInput.disabled = !state.selected || !state.selected.is_mine;
         }
     });
 

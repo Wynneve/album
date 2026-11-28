@@ -124,11 +124,28 @@ if($apiAction !== null) {
                             ->orWhere('name', 'like', $pattern);
                     })
                     ->orWhereHas('photos', static function ($photos) use ($pattern, $userId): void {
-                        $photos->where(static function ($visibility) use ($userId): void {
-                            $visibility->where('is_public', true)->orWhere('uploader_id', $userId);
-                        })->whereHas('captions', static function ($captions) use ($pattern): void {
-                            $captions->where('text', 'like', $pattern);
-                        });
+                        $photos
+                            ->where(static function ($visibility) use ($userId): void {
+                                $visibility->where('is_public', true)
+                                    ->orWhere(static function ($ownPrivate) use ($userId): void {
+                                        $ownPrivate->where('uploader_id', $userId)
+                                            ->whereHas('albums', static function ($privateAlbums) use ($userId): void {
+                                                $privateAlbums->where('is_public', false)
+                                                    ->where('author_id', $userId);
+                                            });
+                                    });
+                            })
+                            ->where(static function ($matches) use ($pattern): void {
+                                $matches->where(static function ($captionMatches) use ($pattern): void {
+                                    $captionMatches->where('is_document', false)
+                                        ->whereHas('captions', static function ($captions) use ($pattern): void {
+                                            $captions->where('text', 'like', $pattern);
+                                        });
+                                })->orWhere(static function ($documentMatches) use ($pattern): void {
+                                    $documentMatches->where('is_document', true)
+                                        ->where('content', 'like', $pattern);
+                                });
+                            });
                     });
             });
         }

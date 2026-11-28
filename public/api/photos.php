@@ -56,18 +56,21 @@ $displayName = static function (?User $user): string {
 };
 
 $serializePhoto = static function (Photo $photo) use ($displayName, $userId): array {
-    $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId): array {
-        return [
-            'id' => (int) $caption->id,
-            'text' => (string) $caption->text,
-            'font' => $caption->font ?: 'Arial',
-            'size' => (int) ($caption->size ?: 24),
-            'position_x' => $caption->position_x === null ? null : (int) $caption->position_x,
-            'position_y' => $caption->position_y === null ? null : (int) $caption->position_y,
-            'writer' => $displayName($caption->writer),
-            'can_edit' => (int) $caption->writer_id === $userId,
-        ];
-    })->values()->all();
+    $captions = [];
+    if(!$photo->is_document) {
+        $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId): array {
+            return [
+                'id' => (int) $caption->id,
+                'text' => (string) $caption->text,
+                'font' => $caption->font ?: 'Arial',
+                'size' => (int) ($caption->size ?: 24),
+                'position_x' => $caption->position_x === null ? null : (int) $caption->position_x,
+                'position_y' => $caption->position_y === null ? null : (int) $caption->position_y,
+                'writer' => $displayName($caption->writer),
+                'can_edit' => (int) $caption->writer_id === $userId,
+            ];
+        })->values()->all();
+    }
 
     $albums = $photo->albums
         ->filter(static fn (Album $album): bool => $album->is_public || (int) $album->author_id === $userId)
@@ -82,6 +85,8 @@ $serializePhoto = static function (Photo $photo) use ($displayName, $userId): ar
         'id' => (int) $photo->id,
         'file_url' => PhotoStorage::url((int) $photo->id),
         'is_public' => (bool) $photo->is_public,
+        'is_document' => (bool) $photo->is_document,
+        'content' => (string) $photo->content,
         'is_mine' => (int) $photo->uploader_id === $userId,
         'uploader' => $displayName($photo->uploader),
         'captions' => $captions,
@@ -107,6 +112,14 @@ $findOwnedPhoto = static function (int $photoId) use ($respond, $userId): Photo 
         $respond(['error' => 'Недостаточно прав для этой фотографии.'], 403);
     }
 
+    return $photo;
+};
+
+$findCaptionPhoto = static function (int $photoId) use ($findVisiblePhoto, $respond): Photo {
+    $photo = $findVisiblePhoto($photoId);
+    if($photo->is_document) {
+        $respond(['error' => 'У документа нельзя добавлять подписи. Используйте поле описания документа.'], 409);
+    }
     return $photo;
 };
 
@@ -141,9 +154,12 @@ if($apiAction !== null) {
     if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'list') {
         $search = $_GET['q'] ?? '';
         $mine = $_GET['mine'] ?? '0';
+        $documents = $_GET['documents'] ?? '0';
         $page = filter_var($_GET['page'] ?? '1', FILTER_VALIDATE_INT);
 
-        if(!is_string($search) || strlen($search) > 500 || !is_string($mine) || !in_array($mine, ['0', '1'], true)) {
+        if(!is_string($search) || strlen($search) > 500
+            || !is_string($mine) || !in_array($mine, ['0', '1'], true)
+            || !is_string($documents) || !in_array($documents, ['0', '1'], true)) {
             $respond(['error' => 'Некорректные параметры поиска.'], 400);
         }
         if($page === false || $page < 1) {
@@ -159,19 +175,29 @@ if($apiAction !== null) {
         if($mine === '1') {
             $query->where('uploader_id', $userId);
         }
+        if($documents === '1') {
+            $query->where('is_document', true);
+        }
 
         $search = trim($search);
         if($search !== '') {
             $pattern = '%' . $search . '%';
             $query->where(static function ($matching) use ($pattern, $userId): void {
                 $matching
-                    ->whereHas('captions', static function ($captions) use ($pattern): void {
-                        $captions
-                            ->where('text', 'like', $pattern)
-                            ->orWhereHas('writer', static function ($writer) use ($pattern): void {
-                                $writer->where('callsign', 'like', $pattern)
-                                    ->orWhere('name', 'like', $pattern);
+                    ->where(static function ($captionMatches) use ($pattern): void {
+                        $captionMatches->where('is_document', false)
+                            ->whereHas('captions', static function ($captions) use ($pattern): void {
+                                $captions
+                                    ->where('text', 'like', $pattern)
+                                    ->orWhereHas('writer', static function ($writer) use ($pattern): void {
+                                        $writer->where('callsign', 'like', $pattern)
+                                            ->orWhere('name', 'like', $pattern);
+                                    });
                             });
+                    })
+                    ->orWhere(static function ($documentMatches) use ($pattern): void {
+                        $documentMatches->where('is_document', true)
+                            ->where('content', 'like', $pattern);
                     })
                     ->orWhereHas('uploader', static function ($uploader) use ($pattern): void {
                         $uploader->where('callsign', 'like', $pattern)
@@ -243,11 +269,35 @@ if($apiAction !== null) {
         $search = trim($search);
         if($search !== '') {
             $pattern = '%' . $search . '%';
-            $query->where(static function ($matching) use ($pattern): void {
+            $query->where(static function ($matching) use ($pattern, $userId): void {
                 $matching->where('topic', 'like', $pattern)
                     ->orWhereHas('author', static function ($author) use ($pattern): void {
                         $author->where('callsign', 'like', $pattern)
                             ->orWhere('name', 'like', $pattern);
+                    })
+                    ->orWhereHas('photos', static function ($photos) use ($pattern, $userId): void {
+                        $photos
+                            ->where(static function ($visibility) use ($userId): void {
+                                $visibility->where('is_public', true)
+                                    ->orWhere(static function ($ownPrivate) use ($userId): void {
+                                        $ownPrivate->where('uploader_id', $userId)
+                                            ->whereHas('albums', static function ($privateAlbums) use ($userId): void {
+                                                $privateAlbums->where('is_public', false)
+                                                    ->where('author_id', $userId);
+                                            });
+                                    });
+                            })
+                            ->where(static function ($matches) use ($pattern): void {
+                                $matches->where(static function ($captionMatches) use ($pattern): void {
+                                    $captionMatches->where('is_document', false)
+                                        ->whereHas('captions', static function ($captions) use ($pattern): void {
+                                            $captions->where('text', 'like', $pattern);
+                                        });
+                                })->orWhere(static function ($documentMatches) use ($pattern): void {
+                                    $documentMatches->where('is_document', true)
+                                        ->where('content', 'like', $pattern);
+                                });
+                            });
                     });
             });
         }
@@ -387,13 +437,34 @@ if($apiAction !== null) {
         if($action === 'update_photo') {
             $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
             $isPublic = $_POST['is_public'] ?? null;
-            if(!is_string($isPublic) || !in_array($isPublic, ['0', '1'], true)) {
-                $respond(['error' => 'Некорректное значение видимости.'], 400);
+            $isDocument = $_POST['is_document'] ?? ($photo->is_document ? '1' : '0');
+            if(!is_string($isPublic) || !in_array($isPublic, ['0', '1'], true)
+                || !is_string($isDocument) || !in_array($isDocument, ['0', '1'], true)) {
+                $respond(['error' => 'Некорректные параметры фотографии.'], 400);
             }
 
             $photo->is_public = $isPublic === '1';
+            $photo->is_document = $isDocument === '1';
             $photo->save();
-            $respond(['is_public' => (bool) $photo->is_public]);
+            $respond([
+                'is_public' => (bool) $photo->is_public,
+                'is_document' => (bool) $photo->is_document,
+            ]);
+        }
+
+        if($action === 'update_content') {
+            $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
+            $content = $_POST['content'] ?? null;
+            if(!$photo->is_document) {
+                $respond(['error' => 'Описание доступно только для фотографий-документов.'], 409);
+            }
+            if(!is_string($content) || strlen($content) > 16000) {
+                $respond(['error' => 'Описание документа должно быть не длиннее 4000 символов.'], 400);
+            }
+
+            $photo->content = $content;
+            $photo->save();
+            $respond(['updated' => true]);
         }
 
         if($action === 'delete_photo') {
@@ -439,7 +510,7 @@ if($apiAction !== null) {
         }
 
         if($action === 'add_caption') {
-            $photo = $findVisiblePhoto($readId($_POST['photo_id'] ?? null));
+            $photo = $findCaptionPhoto($readId($_POST['photo_id'] ?? null));
             $fields = $readCaptionFields();
             $caption = Caption::create($fields + [
                 'photo_id' => $photo->id,
@@ -456,7 +527,7 @@ if($apiAction !== null) {
             if((int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
             }
-            $findVisiblePhoto((int) $caption->photo_id);
+            $findCaptionPhoto((int) $caption->photo_id);
 
             $caption->fill($readCaptionFields());
             $caption->save();
@@ -471,7 +542,7 @@ if($apiAction !== null) {
             if((int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
             }
-            $findVisiblePhoto((int) $caption->photo_id);
+            $findCaptionPhoto((int) $caption->photo_id);
 
             $x = filter_var($_POST['x'] ?? null, FILTER_VALIDATE_INT);
             $y = filter_var($_POST['y'] ?? null, FILTER_VALIDATE_INT);
@@ -493,7 +564,7 @@ if($apiAction !== null) {
             if((int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
             }
-            $findVisiblePhoto((int) $caption->photo_id);
+            $findCaptionPhoto((int) $caption->photo_id);
 
             $caption->position_x = null;
             $caption->position_y = null;
@@ -509,7 +580,7 @@ if($apiAction !== null) {
             if((int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для удаления подписи.'], 403);
             }
-            $findVisiblePhoto((int) $caption->photo_id);
+            $findCaptionPhoto((int) $caption->photo_id);
 
             $caption->delete();
             $respond(['deleted' => true]);

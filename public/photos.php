@@ -31,10 +31,16 @@ if(empty($USER)) {
                     </svg>
                 </span>
             </form>
-            <label class="photo-only-mine">
-                <input id="photo-only-mine" type="checkbox">
-                Только мои
-            </label>
+            <div class="photo-filter-options">
+                <label class="photo-only-mine">
+                    <input id="photo-only-mine" type="checkbox">
+                    Только мои
+                </label>
+                <label class="photo-only-mine">
+                    <input id="photo-only-documents" type="checkbox">
+                    Документы
+                </label>
+            </div>
 
             <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" hidden>
             <button id="photo-upload-button" class="photo-add-button" type="button">Добавить...</button>
@@ -57,6 +63,10 @@ if(empty($USER)) {
                     <label class="photo-public-toggle">
                         <input id="photo-public" type="checkbox">
                         Публичное
+                    </label>
+                    <label id="photo-document-toggle" class="photo-public-toggle">
+                        <input id="photo-is-document" type="checkbox">
+                        Документ
                     </label>
                     <label class="photo-captions-toggle">
                         <input id="photo-captions-visible" type="checkbox" checked>

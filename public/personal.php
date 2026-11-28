@@ -71,14 +71,24 @@ $captionMentions = Caption::query()
     ->whereHas('photo', static function ($photos) use ($USER): void {
         $photos->where(static function ($visibility) use ($USER): void {
             $visibility->where('is_public', true)->orWhere('uploader_id', $USER->id);
-        });
+        })->where('is_document', false);
     })
     ->selectRaw(
         "COALESCE(SUM((CHAR_LENGTH(LOWER(text)) - CHAR_LENGTH(REPLACE(LOWER(text), LOWER(?), ''))) / CHAR_LENGTH(LOWER(?))), 0) AS mentions",
         [$callsign, $callsign]
     )
     ->value('mentions');
-$callsignMentionCount = (int) $albumMentions + (int) $captionMentions;
+$documentMentions = Photo::query()
+    ->where('is_document', true)
+    ->where(static function ($visibility) use ($USER): void {
+        $visibility->where('is_public', true)->orWhere('uploader_id', $USER->id);
+    })
+    ->selectRaw(
+        "COALESCE(SUM((CHAR_LENGTH(LOWER(content)) - CHAR_LENGTH(REPLACE(LOWER(content), LOWER(?), ''))) / CHAR_LENGTH(LOWER(?))), 0) AS mentions",
+        [$callsign, $callsign]
+    )
+    ->value('mentions');
+$callsignMentionCount = (int) $albumMentions + (int) $captionMentions + (int) $documentMentions;
 
 ?>
 <!doctype html>

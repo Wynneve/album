@@ -274,6 +274,16 @@
     margin: 0.85rem 0;
 }
 
+.photo-filter-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.photo-filter-options .photo-only-mine {
+    margin: 0.85rem 0;
+}
+
 .photo-add-button {
     width: 100%;
     margin-bottom: 0.75rem;
@@ -892,6 +902,12 @@
     border-radius: 0.35rem;
     background: #fff;
     font: inherit;
+}
+
+.document-content {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 
 .caption-form__options {

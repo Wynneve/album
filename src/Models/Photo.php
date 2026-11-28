@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $uploader_id
  * @property string $hash
  * @property bool $is_public
+ * @property bool $is_document
+ * @property string $content
  * @property-read User|null $uploader
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Caption> $captions
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Album> $albums
@@ -21,8 +23,8 @@ class Photo extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['file', 'uploader_id', 'hash', 'is_public'];
-    protected $casts = ['is_public' => 'boolean'];
+    protected $fillable = ['file', 'uploader_id', 'hash', 'is_public', 'is_document', 'content'];
+    protected $casts = ['is_public' => 'boolean', 'is_document' => 'boolean'];
 
     public function uploader(): BelongsTo
     {
