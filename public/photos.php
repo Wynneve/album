@@ -62,6 +62,9 @@ if(empty($USER)) {
                         <video id="selected-video" controls playsinline preload="metadata" hidden></video>
                         <div id="caption-overlays" class="caption-overlays"></div>
                     </div>
+                    <button id="photo-fullscreen-button" class="icon-button photo-fullscreen-button" type="button" title="Открыть полноэкранный просмотр" aria-label="Открыть полноэкранный просмотр" aria-controls="photo-lightbox" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"></path></svg>
+                    </button>
                 </div>
                 <p id="photo-position-help" class="photo-position-help" hidden>Нажмите на фотографию, чтобы установить положение подписи.</p>
                 <div class="photo-toolbar">
@@ -105,6 +108,7 @@ if(empty($USER)) {
         </section>
     </div>
 </main>
+<div id="photo-lightbox" class="photo-lightbox" role="dialog" aria-modal="true" aria-label="Полноэкранный просмотр фотографии" hidden></div>
 <p id="photo-action-message" class="photo-action-message" role="status" aria-live="polite"></p>
 <script src="/scripts/photos.js?v=<?= filemtime(__DIR__ . '/scripts/photos.js') ?>" defer></script>
 </body>

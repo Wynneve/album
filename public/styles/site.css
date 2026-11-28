@@ -251,7 +251,7 @@
     font-weight: 700;
     font-size: 1.35rem;
     line-height: 1;
-    vertical-align: middle;
+    vertical-align: center;
 }
 
  [hidden] {
@@ -443,6 +443,7 @@
 }
 
 .photo-viewer {
+    position: relative;
     display: flex;
     min-height: 16rem;
     max-height: 70vh;
@@ -451,6 +452,65 @@
     overflow: hidden;
     border-radius: 0.5rem;
     background: #111827;
+}
+
+.photo-fullscreen-button {
+    position: absolute;
+    z-index: 2;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    border-color: rgb(255 255 255 / 55%);
+    background: rgb(255 255 255 / 90%);
+    color: #1f2937;
+}
+
+.photo-fullscreen-button:hover {
+    background: #fff;
+}
+
+.photo-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgb(0 0 0 / 88%);
+}
+
+.photo-lightbox-open {
+    overflow: hidden;
+}
+
+.photo-lightbox .photo-viewer {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    border-radius: 0;
+    background: transparent;
+}
+
+.photo-lightbox .photo-stage {
+    max-height: none;
+}
+
+.photo-lightbox .photo-stage > img {
+    max-height: calc(100vh - 3rem);
+    cursor: zoom-in;
+    transition: transform 160ms ease;
+}
+
+.photo-lightbox .photo-viewer.is-zoomed .photo-stage > img {
+    cursor: zoom-out;
+}
+
+.photo-viewer-placeholder {
+    width: 100%;
+    min-height: 16rem;
+    max-height: 70vh;
 }
 
 .photo-stage {
@@ -820,7 +880,7 @@
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .album-thumb__topic,
@@ -920,7 +980,7 @@
     display: block;
     width: 100%;
     aspect-ratio: 4 / 3;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .album-cover-button {

@@ -12,6 +12,9 @@
     const actionMessage = document.getElementById('photo-action-message');
     const emptyState = document.getElementById('photo-empty-state');
     const selectedElement = document.getElementById('photo-selected');
+    const photoViewer = document.getElementById('photo-viewer');
+    const fullscreenButton = document.getElementById('photo-fullscreen-button');
+    const lightbox = document.getElementById('photo-lightbox');
     const stage = document.getElementById('photo-stage');
     const image = document.getElementById('selected-photo');
     const video = document.getElementById('selected-video');
@@ -38,6 +41,9 @@
         captionsVisible: true,
         selectedId: null,
         selected: null,
+        lightboxOpen: false,
+        lightboxPlaceholder: null,
+        imageZoomed: false,
         pickingCaptionId: null,
         detailRequest: 0,
         listRequest: 0,
@@ -151,7 +157,52 @@
         }
     }
 
+    function resetPhotoZoom() {
+        state.imageZoomed = false;
+        image.style.transform = '';
+        image.style.transformOrigin = '';
+        photoViewer.classList.remove('is-zoomed');
+    }
+
+    function openPhotoLightbox() {
+        if (!state.selected || state.selected.is_video || state.lightboxOpen) {
+            return;
+        }
+
+        const placeholder = document.createElement('div');
+        placeholder.className = 'photo-viewer-placeholder';
+        placeholder.style.height = `${photoViewer.getBoundingClientRect().height}px`;
+        photoViewer.parentNode.insertBefore(placeholder, photoViewer);
+        state.lightboxPlaceholder = placeholder;
+        state.pickingCaptionId = null;
+        stage.classList.remove('is-picking');
+        positionHelp.hidden = true;
+        renderCaptions(state.selected.captions);
+        lightbox.append(photoViewer);
+        lightbox.hidden = false;
+        state.lightboxOpen = true;
+        document.body.classList.add('photo-lightbox-open');
+        setIconButton(fullscreenButton, 'Выйти из полноэкранного режима', 'fullscreen-exit');
+        fullscreenButton.setAttribute('aria-expanded', 'true');
+    }
+
+    function closePhotoLightbox() {
+        if (!state.lightboxOpen) {
+            return;
+        }
+
+        resetPhotoZoom();
+        state.lightboxPlaceholder.replaceWith(photoViewer);
+        state.lightboxPlaceholder = null;
+        lightbox.hidden = true;
+        state.lightboxOpen = false;
+        document.body.classList.remove('photo-lightbox-open');
+        setIconButton(fullscreenButton, 'Открыть полноэкранный просмотр', 'fullscreen');
+        fullscreenButton.setAttribute('aria-expanded', 'false');
+    }
+
     function clearPhoto() {
+        closePhotoLightbox();
         state.selectedId = null;
         state.selected = null;
         state.pickingCaptionId = null;
@@ -299,6 +350,15 @@
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', 'M6 6l12 12M18 6 6 18');
             svg.append(path);
+        } else if (name === 'fullscreen' || name === 'fullscreen-exit') {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute(
+                'd',
+                name === 'fullscreen'
+                    ? 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6'
+                    : 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6'
+            );
+            svg.append(path);
         } else {
             const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             circle.setAttribute('cx', '12');
@@ -311,13 +371,17 @@
         return svg;
     }
 
+    function setIconButton(button, label, iconName) {
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.replaceChildren(makeIcon(iconName));
+    }
+
     function makeIconButton(label, iconName, className, onClick) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = `icon-button ${className}`.trim();
-        button.title = label;
-        button.setAttribute('aria-label', label);
-        button.append(makeIcon(iconName));
+        setIconButton(button, label, iconName);
         button.addEventListener('click', onClick);
         return button;
     }
@@ -629,6 +693,8 @@
     }
 
     function renderPhoto(photo) {
+        closePhotoLightbox();
+        resetPhotoZoom();
         state.selected = photo;
         state.selectedId = photo.id;
         state.pickingCaptionId = null;
@@ -661,6 +727,7 @@
         documentInput.checked = photo.is_document;
         documentInput.disabled = !photo.is_mine;
         documentToggle.hidden = photo.is_video;
+        fullscreenButton.hidden = photo.is_video;
         const usesContent = photo.is_document || photo.is_video;
         captionsTitle.textContent = photo.is_video
             ? 'Описание видео'
@@ -765,6 +832,49 @@
     captionsVisibleInput.addEventListener('change', () => {
         state.captionsVisible = captionsVisibleInput.checked;
         renderOverlays();
+    });
+    fullscreenButton.addEventListener('click', () => {
+        if (state.lightboxOpen) {
+            closePhotoLightbox();
+        } else {
+            openPhotoLightbox();
+        }
+    });
+    image.addEventListener('click', (event) => {
+        if (!state.lightboxOpen) {
+            return;
+        }
+        if (state.imageZoomed) {
+            resetPhotoZoom();
+            return;
+        }
+
+        const bounds = image.getBoundingClientRect();
+        if (bounds.width === 0 || bounds.height === 0) {
+            return;
+        }
+        const x = Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100));
+        const y = Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100));
+        image.style.transformOrigin = `${x}% ${y}%`;
+        image.style.transform = 'scale(2)';
+        state.imageZoomed = true;
+        photoViewer.classList.add('is-zoomed');
+    });
+    lightbox.addEventListener('click', (event) => {
+        if (event.target === lightbox || event.target === photoViewer) {
+            closePhotoLightbox();
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (!state.lightboxOpen) {
+            return;
+        }
+        if (event.key === 'Escape') {
+            closePhotoLightbox();
+        } else if (event.key === 'Tab') {
+            event.preventDefault();
+            fullscreenButton.focus();
+        }
     });
     image.addEventListener('load', renderOverlays);
     video.addEventListener('error', () => showActionMessage('Не удалось загрузить видео.', true));
