@@ -8,8 +8,5 @@ global $USER;
     </nav>
     <div class="site-header__account">
         <a href="/personal.php"><?= htmlspecialchars($USER->callsign, ENT_QUOTES, 'UTF-8') ?></a>
-        <form class="site-header__logout" action="/logout.php" method="post">
-            <button type="submit">Выйти</button>
-        </form>
     </div>
 </header>

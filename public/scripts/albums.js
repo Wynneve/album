@@ -12,6 +12,7 @@
     const actionMessage = document.getElementById('album-action-message');
     const emptyState = document.getElementById('album-empty-state');
     const selectedElement = document.getElementById('album-selected');
+    const detailHeading = document.querySelector('.album-detail-heading');
     const selectedTopic = document.getElementById('album-selected-topic');
     const publicState = document.getElementById('album-public-state');
     const photoGrid = document.getElementById('album-photo-grid');
@@ -43,6 +44,23 @@
 
     function postAction(data) {
         return request('/api/albums.php?api=action', { method: 'POST', body: data });
+    }
+
+    function makeEditIcon() {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z');
+        svg.append(path);
+        return svg;
+    }
+
+    function setEditIcon(button) {
+        button.classList.add('icon-button');
+        button.replaceChildren(makeEditIcon());
+        button.title = 'Изменить альбом';
+        button.setAttribute('aria-label', 'Изменить альбом');
     }
 
     function showActionMessage(message, isError = false) {
@@ -177,6 +195,7 @@
             state.selected = album;
             state.selectedId = album.id;
             state.editing = false;
+            detailHeading.classList.remove('is-editing');
             emptyState.hidden = true;
             selectedElement.hidden = false;
             selectedTopic.textContent = album.topic;
@@ -188,7 +207,7 @@
             publicEditor.hidden = true;
             editButton.hidden = !album.is_mine;
             deleteButton.hidden = !album.is_mine;
-            editButton.textContent = 'Изменить';
+            setEditIcon(editButton);
             updateSelectedThumb();
             renderPhotos(album);
         } catch (error) {
@@ -288,12 +307,16 @@
         }
         if (!state.editing) {
             state.editing = true;
+            detailHeading.classList.add('is-editing');
             topicEditor.value = state.selected.topic;
             publicInput.checked = state.selected.is_public;
             selectedTopic.hidden = true;
             publicState.hidden = true;
             topicEditor.hidden = false;
             publicEditor.hidden = false;
+            editButton.classList.remove('icon-button');
+            editButton.removeAttribute('title');
+            editButton.removeAttribute('aria-label');
             editButton.textContent = 'Сохранить';
             topicEditor.focus();
             topicEditor.select();
@@ -316,6 +339,7 @@
             state.selected.topic = topic;
             state.selected.is_public = publicInput.checked;
             state.editing = false;
+            detailHeading.classList.remove('is-editing');
             selectedTopic.textContent = topic;
             publicState.textContent = publicInput.checked ? 'Публичный' : 'Приватный';
             publicState.className = `album-public-state ${publicInput.checked ? 'is-public' : 'is-private'}`;
@@ -323,7 +347,7 @@
             selectedTopic.hidden = false;
             topicEditor.hidden = true;
             publicEditor.hidden = true;
-            editButton.textContent = 'Изменить';
+            setEditIcon(editButton);
             await loadAlbums(state.page, state.selectedId);
             showActionMessage('Альбом сохранён.');
         } catch (error) {

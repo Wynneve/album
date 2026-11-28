@@ -243,6 +243,25 @@
     background: #f3f4f6;
 }
 
+ .add-badge::before {
+     display: inline-grid;
+     width: 1.15em;
+     height: 1.15em;
+     margin-right: 0.45rem;
+     place-items: center;
+     border-radius: 50%;
+     background: #e5e7eb;
+     color: #1f2937;
+     content: "+";
+     font-weight: 700;
+     line-height: 1;
+ }
+
+ .photo-add-button.add-badge::before {
+     background: rgb(255 255 255 / 22%);
+     color: #fff;
+ }
+
  [hidden] {
     display: none !important;
 }
@@ -281,7 +300,7 @@
 }
 
 .photo-filter-options .photo-only-mine {
-    margin: 0.85rem 0;
+    margin: 0.4rem 0;
 }
 
 .photo-add-button {
@@ -349,7 +368,7 @@
     width: 100%;
     height: 100%;
     background: #e5e7eb;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .media-type-badge {
@@ -497,6 +516,7 @@
 
 .photo-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
     margin: 0.85rem 0 1rem;
@@ -517,7 +537,7 @@
 }
 
 .photo-owner {
-    flex: 1;
+    flex: 1 1 12rem;
     min-width: 0;
     overflow: hidden;
     color: #6b7280;
@@ -540,6 +560,36 @@
 .photo-delete-button:hover,
 .caption-delete-button:hover {
     background: #fee2e2;
+}
+
+.icon-button {
+    display: inline-grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 auto;
+    padding: 0.4rem;
+    place-items: center;
+}
+
+.icon-button svg {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.personal-form__actions .icon-button {
+    width: 2.25rem;
+    min-width: 2.25rem;
+    flex: 0 0 2.25rem;
+}
+
+.personal-logout {
+    margin-top: 0.75rem;
 }
 
 .photo-subcolumns {
@@ -612,7 +662,14 @@
 .caption-item__management-actions {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.4rem;
+}
+
+.caption-item__position-label {
+    color: #6b7280;
+    font-size: 0.82rem;
+    font-weight: 600;
 }
 
 .caption-item__management-actions {
@@ -840,6 +897,7 @@
 
 .album-detail-actions {
     display: flex;
+    align-items: center;
     gap: 0.4rem;
 }
 
@@ -992,10 +1050,42 @@
 
 @media (max-width: 600px) {
     .site-header {
-        flex-wrap: wrap;
+        width: calc(100% - 1rem);
+        flex-wrap: nowrap;
+        gap: 0.65rem;
+        margin: 0.5rem auto;
+        padding: 0.65rem 0.75rem;
+    }
+
+    .site-header__nav {
+        gap: 0.75rem;
     }
 
     .site-header__account {
+        margin-left: 0;
+    }
+
+    .photo-filter-options {
+        row-gap: 0.15rem;
+        column-gap: 0.75rem;
+    }
+
+    .photo-filter-options .photo-only-mine {
+        margin: 0.15rem 0;
+    }
+
+    .photo-toolbar {
+        column-gap: 0.75rem;
+        row-gap: 0.55rem;
+    }
+
+    .photo-owner {
+        order: 10;
+        flex-basis: 55%;
+    }
+
+    .photo-delete-button {
+        order: 11;
         margin-left: auto;
     }
 }
@@ -1015,5 +1105,30 @@
 
     .photo-subcolumns {
         grid-template-columns: 1fr;
+    }
+
+    .album-detail-heading {
+        flex-wrap: wrap;
+    }
+
+    .album-detail-title {
+        width: 100%;
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+    }
+
+    .album-topic-editor {
+        width: 100%;
+        min-width: 0;
+        flex: 1 1 16rem;
+    }
+
+    .album-detail-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+
+    .album-detail-heading.is-editing .album-detail-actions {
+        flex-basis: 100%;
     }
 }

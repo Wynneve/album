@@ -283,6 +283,41 @@
         return button;
     }
 
+    function makeIcon(name) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        if (name === 'trash') {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v5m4-5v5');
+            svg.append(path);
+        } else if (name === 'edit') {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z');
+            svg.append(path);
+        } else {
+            const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            circle.setAttribute('cx', '12');
+            circle.setAttribute('cy', '12');
+            circle.setAttribute('r', '7');
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M12 2v3m0 14v3M2 12h3m14 0h3');
+            svg.append(circle, path);
+        }
+        return svg;
+    }
+
+    function makeIconButton(label, iconName, className, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `icon-button ${className}`.trim();
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        button.append(makeIcon(iconName));
+        button.addEventListener('click', onClick);
+        return button;
+    }
+
     function makeCaptionForm(caption = null) {
         const form = document.createElement('form');
         form.className = 'caption-form';
@@ -323,6 +358,9 @@
         const saveButton = document.createElement('button');
         saveButton.type = 'submit';
         saveButton.textContent = caption ? 'Сохранить' : 'Добавить';
+        if (!caption) {
+            saveButton.className = 'add-badge';
+        }
         const cancelButton = makeButton('Отмена', '', () => captionEditor.replaceChildren());
         actions.append(saveButton, cancelButton);
 
@@ -424,15 +462,19 @@
             if (caption.can_edit) {
                 const positionActions = document.createElement('div');
                 positionActions.className = 'caption-item__position-actions';
-                positionActions.append(makeButton(
+                const positionLabel = document.createElement('span');
+                positionLabel.className = 'caption-item__position-label';
+                positionLabel.textContent = 'Положение:';
+                positionActions.append(positionLabel, makeIconButton(
                     state.pickingCaptionId === caption.id
-                        ? 'Отменить выбор'
+                        ? 'Отменить выбор положения'
                         : (hasPosition ? 'Изменить положение' : 'Задать положение'),
-                    '',
+                    'position',
+                    'caption-position-button',
                     () => togglePositionPicker(caption)
                 ));
                 if (hasPosition) {
-                    positionActions.append(makeButton('Убрать положение', 'caption-clear-position-button', async () => {
+                    positionActions.append(makeIconButton('Убрать положение', 'trash', 'caption-clear-position-button', async () => {
                         const data = new FormData();
                         data.set('action', 'clear_position');
                         data.set('caption_id', String(caption.id));
@@ -449,13 +491,13 @@
 
                 const managementActions = document.createElement('div');
                 managementActions.className = 'caption-item__management-actions';
-                managementActions.append(makeButton('Изменить', '', () => {
+                managementActions.append(makeIconButton('Изменить подпись', 'edit', 'caption-edit-button', () => {
                     state.pickingCaptionId = null;
                     stage.classList.remove('is-picking');
                     positionHelp.hidden = true;
                     captionEditor.replaceChildren(makeCaptionForm(caption));
                 }));
-                managementActions.append(makeButton('Удалить', 'caption-delete-button', async () => {
+                managementActions.append(makeIconButton('Удалить подпись', 'trash', 'caption-delete-button', async () => {
                     if (!window.confirm('Удалить эту подпись?')) {
                         return;
                     }
@@ -488,7 +530,7 @@
         if (albums.length === 0) {
             const empty = document.createElement('li');
             empty.className = 'photo-albums__empty';
-            empty.textContent = 'Фотография пока не входит в альбомы.';
+            empty.textContent = 'Файл пока не входит в альбомы.';
             albumsList.append(empty);
         } else {
             for (const album of albums) {
@@ -497,7 +539,7 @@
                 const link = document.createElement('a');
                 link.href = `/albums.php?id=${encodeURIComponent(album.id)}`;
                 link.textContent = album.topic;
-                const removeButton = makeButton('Отвязать', 'caption-delete-button', async () => {
+                const removeButton = makeIconButton('Отвязать от альбома', 'trash', 'caption-delete-button', async () => {
                     const data = new FormData();
                     data.set('action', 'detach_album');
                     data.set('photo_id', String(state.selectedId));

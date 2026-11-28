@@ -34,7 +34,7 @@ if(empty($USER)) {
                 <input id="album-only-mine" type="checkbox">
                 Только мои
             </label>
-            <button id="album-add-button" class="photo-add-button" type="button">Добавить</button>
+            <button id="album-add-button" class="photo-add-button add-badge" type="button">Добавить</button>
             <p id="album-list-message" class="photo-message" role="status"></p>
             <div id="album-list" class="album-list" aria-live="polite"></div>
             <nav id="album-pagination" class="photo-pagination" aria-label="Страницы альбомов" hidden></nav>
@@ -55,7 +55,9 @@ if(empty($USER)) {
                     </div>
                     <div class="album-detail-actions">
                         <button id="album-edit-button" class="small-button" type="button">Изменить</button>
-                        <button id="album-delete-button" class="photo-delete-button" type="button">Удалить</button>
+                        <button id="album-delete-button" class="photo-delete-button icon-button" type="button" title="Удалить альбом" aria-label="Удалить альбом">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v5m4-5v5"></path></svg>
+                        </button>
                     </div>
                 </div>
                 <div id="album-photo-grid" class="album-photo-grid"></div>

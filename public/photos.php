@@ -47,14 +47,14 @@ if(empty($USER)) {
             </div>
 
             <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/ogg" hidden>
-            <button id="photo-upload-button" class="photo-add-button" type="button">Добавить...</button>
+            <button id="photo-upload-button" class="photo-add-button add-badge" type="button">Добавить...</button>
             <p id="photo-list-message" class="photo-message" role="status"></p>
             <div id="photo-list" class="photo-list" aria-live="polite"></div>
             <nav id="photo-pagination" class="photo-pagination" aria-label="Страницы фотографий" hidden></nav>
         </section>
 
         <section class="photos-panel photos-detail" aria-label="Просмотр медиафайла">
-            <p id="photo-empty-state" class="photo-empty-state">Выберите медиафайл из списка.</p>
+            <p id="photo-empty-state" class="photo-empty-state">Выберите файл из списка.</p>
             <div id="photo-selected" hidden>
                 <div id="photo-viewer" class="photo-viewer">
                     <div id="photo-stage" class="photo-stage">
@@ -67,7 +67,7 @@ if(empty($USER)) {
                 <div class="photo-toolbar">
                     <label class="photo-public-toggle">
                         <input id="photo-public" type="checkbox">
-                        Публичная
+                        Публичное
                     </label>
                     <label id="photo-document-toggle" class="photo-public-toggle">
                         <input id="photo-is-document" type="checkbox">
@@ -75,16 +75,18 @@ if(empty($USER)) {
                     </label>
                     <label class="photo-captions-toggle">
                         <input id="photo-captions-visible" type="checkbox" checked>
-                        Показывать подписи
+                        Подписи
                     </label>
                     <span id="photo-owner" class="photo-owner"></span>
-                    <button id="photo-delete" class="photo-delete-button" type="button">Удалить медиафайл</button>
+                    <button id="photo-delete" class="photo-delete-button icon-button" type="button" title="Удалить медиафайл" aria-label="Удалить медиафайл">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v5m4-5v5"></path></svg>
+                    </button>
                 </div>
                 <div class="photo-subcolumns">
                     <section class="photo-subpanel" aria-labelledby="captions-title">
                         <div class="photo-subpanel__heading">
                             <h2 id="captions-title">Подписи</h2>
-                            <button id="caption-add" class="small-button" type="button">Добавить подпись</button>
+                            <button id="caption-add" class="small-button add-badge" type="button">Добавить</button>
                         </div>
                         <div id="caption-editor"></div>
                         <div id="caption-list" class="caption-list"></div>
