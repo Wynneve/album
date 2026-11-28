@@ -29,9 +29,14 @@
     gap: 1.25rem;
 }
 
+.site-header .site-header__account a {
+    font-weight: bold;
+}
+
 .site-header a {
     color: inherit;
     font-weight: 500;
+    font-size: 1.15rem;
     text-decoration: none;
 }
 
@@ -244,14 +249,17 @@
 }
 
 .add-badge::before {
-    display: inline-block;
+    display: inline-grid;
+    width: 1em;
+    height: 1em;
+    place-items: center;
     margin-right: 0.35rem;
     color: inherit;
     content: "+";
     font-weight: 700;
     font-size: 1.35rem;
     line-height: 1;
-    vertical-align: center;
+    vertical-align: middle;
 }
 
  [hidden] {
@@ -459,13 +467,18 @@
     z-index: 2;
     right: 0.75rem;
     bottom: 0.75rem;
-    border-color: rgb(255 255 255 / 55%);
+    border: 1px solid rgb(255 255 255 / 55%);
+    border-radius: 0.4rem;
     background: rgb(255 255 255 / 90%);
     color: #1f2937;
+    box-shadow: none;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 .photo-fullscreen-button:hover {
     background: #fff;
+    border-color: #fff;
 }
 
 .photo-lightbox {
@@ -495,12 +508,12 @@
 
 .photo-lightbox .photo-stage {
     max-height: none;
+    transition: transform 160ms ease;
 }
 
 .photo-lightbox .photo-stage > img {
     max-height: calc(100vh - 3rem);
     cursor: zoom-in;
-    transition: transform 160ms ease;
 }
 
 .photo-lightbox .photo-viewer.is-zoomed .photo-stage > img {
@@ -723,7 +736,7 @@
 
 .caption-item__actions button,
 .caption-form__actions button {
-    padding: 0.4rem 0.6rem;
+    padding: 0.4rem 0.4rem;
     border: 1px solid #d1d5db;
     border-radius: 0.35rem;
     background: #fff;

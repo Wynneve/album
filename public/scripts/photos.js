@@ -44,6 +44,7 @@
         lightboxOpen: false,
         lightboxPlaceholder: null,
         imageZoomed: false,
+        zoomTransitionHandler: null,
         pickingCaptionId: null,
         detailRequest: 0,
         listRequest: 0,
@@ -157,10 +158,44 @@
         }
     }
 
-    function resetPhotoZoom() {
+    function clearZoomTransitionHandler() {
+        if (!state.zoomTransitionHandler) {
+            return;
+        }
+
+        stage.removeEventListener('transitionend', state.zoomTransitionHandler);
+        stage.removeEventListener('transitioncancel', state.zoomTransitionHandler);
+        state.zoomTransitionHandler = null;
+    }
+
+    function resetPhotoZoom(animate = false) {
+        if (animate && state.imageZoomed) {
+            clearZoomTransitionHandler();
+            state.imageZoomed = false;
+            photoViewer.classList.remove('is-zoomed');
+
+            const finishTransition = (event) => {
+                if (event.target !== stage || event.propertyName !== 'transform') {
+                    return;
+                }
+
+                clearZoomTransitionHandler();
+                if (!state.imageZoomed) {
+                    stage.style.transform = '';
+                    stage.style.transformOrigin = '';
+                }
+            };
+            state.zoomTransitionHandler = finishTransition;
+            stage.addEventListener('transitionend', finishTransition);
+            stage.addEventListener('transitioncancel', finishTransition);
+            stage.style.transform = 'scale(1)';
+            return;
+        }
+
+        clearZoomTransitionHandler();
         state.imageZoomed = false;
-        image.style.transform = '';
-        image.style.transformOrigin = '';
+        stage.style.transform = '';
+        stage.style.transformOrigin = '';
         photoViewer.classList.remove('is-zoomed');
     }
 
@@ -841,22 +876,22 @@
         }
     });
     image.addEventListener('click', (event) => {
-        if (!state.lightboxOpen) {
+        if (!state.lightboxOpen || state.zoomTransitionHandler) {
             return;
         }
         if (state.imageZoomed) {
-            resetPhotoZoom();
+            resetPhotoZoom(true);
             return;
         }
 
-        const bounds = image.getBoundingClientRect();
+        const bounds = stage.getBoundingClientRect();
         if (bounds.width === 0 || bounds.height === 0) {
             return;
         }
         const x = Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100));
         const y = Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100));
-        image.style.transformOrigin = `${x}% ${y}%`;
-        image.style.transform = 'scale(2)';
+        stage.style.transformOrigin = `${x}% ${y}%`;
+        stage.style.transform = 'scale(2)';
         state.imageZoomed = true;
         photoViewer.classList.add('is-zoomed');
     });
