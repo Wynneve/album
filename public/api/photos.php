@@ -119,7 +119,7 @@ $findOwnedPhoto = static function (int $photoId) use ($respond, $userId): Photo 
 $findCaptionPhoto = static function (int $photoId) use ($findVisiblePhoto, $respond): Photo {
     $photo = $findVisiblePhoto($photoId);
     if($photo->is_document || $photo->is_video) {
-        $respond(['error' => 'Для этого медиафайла подписи недоступны. Используйте поле описания.'], 409);
+        $respond(['error' => 'Для этого файла подписи недоступны. Используйте поле описания.'], 409);
     }
     return $photo;
 };
@@ -414,7 +414,7 @@ if($apiAction !== null) {
                 $existingPath = PhotoStorage::path($filename);
                 if($existingPath === null || !is_file($existingPath)) {
                     error_log('Photo upload failed: existing photo row points to a missing file.');
-                    $respond(['error' => 'Файл существующего медиафайла отсутствует на сервере.'], 500);
+                    $respond(['error' => 'Файл существующего файла отсутствует на сервере.'], 500);
                 }
             } else {
                 $directory = PhotoStorage::directory();
@@ -422,11 +422,11 @@ if($apiAction !== null) {
                     $error = error_get_last();
                     error_log('Photo upload failed: unable to create upload directory.'
                         . (isset($error['message']) ? ' ' . $error['message'] : ''));
-                    $respond(['error' => 'Не удалось подготовить папку для медиафайлов. Проверьте права доступа на сервере.'], 500);
+                    $respond(['error' => 'Не удалось подготовить папку для файлов. Проверьте права доступа на сервере.'], 500);
                 }
                 if(!is_writable($directory)) {
                     error_log('Photo upload failed: upload directory is not writable by PHP-FPM.');
-                    $respond(['error' => 'Папка для медиафайлов недоступна для записи. Проверьте права доступа на сервере.'], 500);
+                    $respond(['error' => 'Папка для файлов недоступна для записи. Проверьте права доступа на сервере.'], 500);
                 }
 
                 $filename = bin2hex(random_bytes(16)) . '.' . $extensions[$mediaInfo['mime']];
@@ -435,7 +435,7 @@ if($apiAction !== null) {
                     $error = error_get_last();
                     error_log('Photo upload failed: unable to move uploaded file.'
                         . (isset($error['message']) ? ' ' . $error['message'] : ''));
-                    $respond(['error' => 'Не удалось сохранить медиафайл. Проверьте права доступа и свободное место на сервере.'], 500);
+                    $respond(['error' => 'Не удалось сохранить файл. Проверьте права доступа и свободное место на сервере.'], 500);
                 }
             }
 

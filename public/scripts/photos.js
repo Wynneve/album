@@ -295,6 +295,10 @@
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z');
             svg.append(path);
+        } else if (name === 'close') {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', 'M6 6l12 12M18 6 6 18');
+            svg.append(path);
         } else {
             const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             circle.setAttribute('cx', '12');
@@ -462,10 +466,7 @@
             if (caption.can_edit) {
                 const positionActions = document.createElement('div');
                 positionActions.className = 'caption-item__position-actions';
-                const positionLabel = document.createElement('span');
-                positionLabel.className = 'caption-item__position-label';
-                positionLabel.textContent = 'Положение:';
-                positionActions.append(positionLabel, makeIconButton(
+                positionActions.append(makeIconButton(
                     state.pickingCaptionId === caption.id
                         ? 'Отменить выбор положения'
                         : (hasPosition ? 'Изменить положение' : 'Задать положение'),
@@ -474,7 +475,7 @@
                     () => togglePositionPicker(caption)
                 ));
                 if (hasPosition) {
-                    positionActions.append(makeIconButton('Убрать положение', 'trash', 'caption-clear-position-button', async () => {
+                    positionActions.append(makeIconButton('Убрать положение', 'close', 'caption-clear-position-button', async () => {
                         const data = new FormData();
                         data.set('action', 'clear_position');
                         data.set('caption_id', String(caption.id));
@@ -638,7 +639,7 @@
         captionEditor.replaceChildren();
         updateSelectedThumb();
 
-        image.alt = `Медиафайл #${photo.id}`;
+        image.alt = `Файл #${photo.id}`;
         if (photo.is_video) {
             image.removeAttribute('src');
             image.hidden = true;
@@ -654,7 +655,7 @@
             image.src = photo.file_url;
         }
         image.onerror = () => showActionMessage('Не удалось загрузить изображение.', true);
-        ownerLabel.textContent = `Загрузил: ${photo.uploader}`;
+        ownerLabel.textContent = `От: ${photo.uploader}`;
         publicInput.checked = photo.is_public;
         publicInput.disabled = !photo.is_mine;
         documentInput.checked = photo.is_document;
@@ -787,7 +788,7 @@
             onlyVideosInput.checked = false;
             await loadPhotos({ preferredId: result.id });
             showActionMessage(result.shared_file
-                ? 'Файл уже хранится на сервере; создана новая запись медиафайла.'
+                ? 'Файл уже хранится на сервере; создана новая запись с привязкой к нему.'
                 : (result.is_video ? 'Видео добавлено.' : 'Фотография добавлена.'));
         } catch (error) {
             showActionMessage(error.message, true);
@@ -811,7 +812,7 @@
         try {
             await postAction(data);
             state.selected.is_public = value === '1';
-            showActionMessage('Видимость медиафайла изменена.');
+            showActionMessage('Видимость файла изменена.');
         } catch (error) {
             publicInput.checked = state.selected.is_public;
             showActionMessage(error.message, true);
@@ -851,7 +852,7 @@
 
     deletePhotoButton.addEventListener('click', async () => {
         if (!state.selected || !state.selected.is_mine
-            || !window.confirm('Удалить медиафайл и все связанные с ним данные?')) {
+            || !window.confirm('Удалить файл и все связанные с ним данные?')) {
             return;
         }
 
@@ -863,7 +864,7 @@
             await postAction(data);
             clearPhoto();
             await loadPhotos();
-            showActionMessage('Медиафайл удалён.');
+            showActionMessage('Файл удалён.');
         } catch (error) {
             showActionMessage(error.message, true);
         } finally {

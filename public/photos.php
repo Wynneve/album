@@ -53,7 +53,7 @@ if(empty($USER)) {
             <nav id="photo-pagination" class="photo-pagination" aria-label="Страницы фотографий" hidden></nav>
         </section>
 
-        <section class="photos-panel photos-detail" aria-label="Просмотр медиафайла">
+        <section class="photos-panel photos-detail" aria-label="Просмотр файла">
             <p id="photo-empty-state" class="photo-empty-state">Выберите файл из списка.</p>
             <div id="photo-selected" hidden>
                 <div id="photo-viewer" class="photo-viewer">
@@ -78,7 +78,7 @@ if(empty($USER)) {
                         Подписи
                     </label>
                     <span id="photo-owner" class="photo-owner"></span>
-                    <button id="photo-delete" class="photo-delete-button icon-button" type="button" title="Удалить медиафайл" aria-label="Удалить медиафайл">
+                    <button id="photo-delete" class="photo-delete-button icon-button" type="button" title="Удалить файл" aria-label="Удалить файл">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v5m4-5v5"></path></svg>
                     </button>
                 </div>

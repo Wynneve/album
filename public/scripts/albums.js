@@ -220,7 +220,7 @@
         if (album.photos.length === 0) {
             const empty = document.createElement('p');
             empty.className = 'album-photo-grid__empty';
-            empty.textContent = 'В альбом пока не добавлены медиафайлы.';
+            empty.textContent = 'В альбом пока не добавлены файлы.';
             photoGrid.append(empty);
             return;
         }
@@ -247,7 +247,7 @@
             } else {
                 const image = document.createElement('img');
                 image.src = photo.file_url;
-                image.alt = `Медиафайл #${photo.id}`;
+                image.alt = `Файл #${photo.id}`;
                 image.loading = 'lazy';
                 media.append(image);
             }

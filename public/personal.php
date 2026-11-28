@@ -145,9 +145,7 @@ $callsignMentionCount = (int) $albumMentions + (int) $captionMentions + (int) $m
                 <p class="personal-form__hint">Оставьте поле пароля пустым, чтобы не менять его.</p>
                 <div class="personal-form__actions">
                     <button class="personal-form__save" type="submit" name="action" value="save">Сохранить</button>
-                    <button class="personal-form__delete icon-button" type="submit" name="action" value="delete" title="Удалить аккаунт" aria-label="Удалить аккаунт" onclick="return confirm('Удалить аккаунт и связанные данные? Это действие нельзя отменить.');">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v5m4-5v5"></path></svg>
-                    </button>
+                    <button class="personal-form__delete" type="submit" name="action" value="delete" onclick="return confirm('Удалить аккаунт и связанные данные? Это действие нельзя отменить.');">Удалить аккаунт</button>
                 </div>
             </form>
         </section>

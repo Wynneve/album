@@ -243,24 +243,16 @@
     background: #f3f4f6;
 }
 
- .add-badge::before {
-     display: inline-grid;
-     width: 1.15em;
-     height: 1.15em;
-     margin-right: 0.45rem;
-     place-items: center;
-     border-radius: 50%;
-     background: #e5e7eb;
-     color: #1f2937;
-     content: "+";
-     font-weight: 700;
-     line-height: 1;
- }
-
- .photo-add-button.add-badge::before {
-     background: rgb(255 255 255 / 22%);
-     color: #fff;
- }
+.add-badge::before {
+    display: inline-block;
+    margin-right: 0.35rem;
+    color: inherit;
+    content: "+";
+    font-weight: 700;
+    font-size: 1.35rem;
+    line-height: 1;
+    vertical-align: middle;
+}
 
  [hidden] {
     display: none !important;
@@ -296,11 +288,12 @@
 .photo-filter-options {
     display: flex;
     flex-wrap: wrap;
+    margin: 0.85rem 0;
     gap: 1rem;
 }
 
 .photo-filter-options .photo-only-mine {
-    margin: 0.4rem 0;
+    margin: 0;
 }
 
 .photo-add-button {
@@ -537,7 +530,7 @@
 }
 
 .photo-owner {
-    flex: 1 1 12rem;
+    flex: 1 1 8rem;
     min-width: 0;
     overflow: hidden;
     color: #6b7280;
@@ -562,6 +555,10 @@
     background: #fee2e2;
 }
 
+.photo-delete-button {
+    margin-left: auto;
+}
+
 .icon-button {
     display: inline-grid;
     width: 2.25rem;
@@ -580,12 +577,6 @@
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-width: 1.8;
-}
-
-.personal-form__actions .icon-button {
-    width: 2.25rem;
-    min-width: 2.25rem;
-    flex: 0 0 2.25rem;
 }
 
 .personal-logout {
@@ -664,12 +655,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
-}
-
-.caption-item__position-label {
-    color: #6b7280;
-    font-size: 0.82rem;
-    font-weight: 600;
 }
 
 .caption-item__management-actions {
@@ -1070,23 +1055,9 @@
         column-gap: 0.75rem;
     }
 
-    .photo-filter-options .photo-only-mine {
-        margin: 0.15rem 0;
-    }
-
     .photo-toolbar {
         column-gap: 0.75rem;
         row-gap: 0.55rem;
-    }
-
-    .photo-owner {
-        order: 10;
-        flex-basis: 55%;
-    }
-
-    .photo-delete-button {
-        order: 11;
-        margin-left: auto;
     }
 }
 
