@@ -48,6 +48,10 @@ if(empty($USER)) {
 
             <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/ogg" hidden>
             <button id="photo-upload-button" class="photo-add-button add-badge" type="button">Добавить...</button>
+            <div id="photo-upload-progress-wrap" class="photo-upload-progress" hidden>
+                <progress id="photo-upload-progress" max="100" value="0" aria-label="Прогресс загрузки файла"></progress>
+                <span id="photo-upload-progress-label" aria-live="polite"></span>
+            </div>
             <p id="photo-list-message" class="photo-message" role="status"></p>
             <div id="photo-list" class="photo-list" aria-live="polite"></div>
             <nav id="photo-pagination" class="photo-pagination" aria-label="Страницы фотографий" hidden></nav>

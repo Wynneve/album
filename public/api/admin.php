@@ -90,6 +90,9 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
         if(!$target) {
             $respond(['error' => 'Пользователь не найден.'], 404);
         }
+        if($isAdmin === '0' && (int) $target->id === (int) $USER->id) {
+            $respond(['error' => 'Нельзя снять права администратора с собственного аккаунта.'], 409);
+        }
         if($isAdmin === '0' && $target->admin
             && User::where('admin', true)->count() <= 1) {
             $respond(['error' => 'Нельзя снять права у последнего администратора.'], 409);

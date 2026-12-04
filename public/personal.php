@@ -160,7 +160,7 @@ $uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
                                 <th scope="col">Администратор</th>
                             </tr>
                         </thead>
-                        <tbody id="admin-user-list"></tbody>
+                        <tbody id="admin-user-list" data-current-user-id="<?= (int) $USER->id ?>"></tbody>
                     </table>
                 </div>
                 <nav id="admin-user-pagination" class="photo-pagination" aria-label="Страницы пользователей" hidden></nav>

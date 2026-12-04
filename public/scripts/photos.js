@@ -6,6 +6,9 @@
     const onlyVideosInput = document.getElementById('photo-only-videos');
     const uploadInput = document.getElementById('photo-upload-input');
     const uploadButton = document.getElementById('photo-upload-button');
+    const uploadProgressWrap = document.getElementById('photo-upload-progress-wrap');
+    const uploadProgress = document.getElementById('photo-upload-progress');
+    const uploadProgressLabel = document.getElementById('photo-upload-progress-label');
     const listElement = document.getElementById('photo-list');
     const listMessage = document.getElementById('photo-list-message');
     const paginationElement = document.getElementById('photo-pagination');
@@ -72,6 +75,43 @@
 
     function postAction(data) {
         return request('/api/photos.php?api=action', { method: 'POST', body: data });
+    }
+
+    function uploadFile(data, onProgress, onComplete) {
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/photos.php?api=action');
+            xhr.upload.addEventListener('progress', onProgress);
+            xhr.upload.addEventListener('load', onComplete);
+            xhr.addEventListener('load', () => {
+                let payload;
+                try {
+                    payload = JSON.parse(xhr.responseText);
+                } catch {
+                    reject(new Error(`Сервер вернул некорректный ответ (HTTP ${xhr.status}).`));
+                    return;
+                }
+
+                if (xhr.status < 200 || xhr.status >= 300) {
+                    reject(new Error(payload.error || 'Не удалось выполнить запрос.'));
+                    return;
+                }
+                resolve(payload);
+            });
+            xhr.addEventListener('error', () => reject(new Error('Ошибка сети при загрузке файла.')));
+            xhr.addEventListener('abort', () => reject(new Error('Загрузка файла отменена.')));
+            xhr.send(data);
+        });
+    }
+
+    function setCurrentPhotoId(photoId) {
+        const url = new URL(window.location.href);
+        if (photoId === null) {
+            url.searchParams.delete('id');
+        } else {
+            url.searchParams.set('id', String(photoId));
+        }
+        window.history.replaceState(window.history.state, '', url);
     }
 
     function showActionMessage(message, isError = false) {
@@ -240,6 +280,7 @@
         closePhotoLightbox();
         state.selectedId = null;
         state.selected = null;
+        setCurrentPhotoId(null);
         state.pickingCaptionId = null;
         state.detailRequest += 1;
         selectedElement.hidden = true;
@@ -735,6 +776,7 @@
         resetPhotoZoom();
         state.selected = photo;
         state.selectedId = photo.id;
+        setCurrentPhotoId(photo.id);
         state.pickingCaptionId = null;
         emptyState.hidden = true;
         selectedElement.hidden = false;
@@ -928,9 +970,24 @@
         data.set('action', 'upload');
         data.set('photo', file);
         uploadButton.disabled = true;
+        uploadProgressWrap.hidden = false;
+        uploadProgress.value = 0;
+        uploadProgressLabel.textContent = 'Подготовка загрузки...';
         showActionMessage(file.type.startsWith('video/') ? 'Загрузка видео...' : 'Загрузка фотографии...');
         try {
-            const result = await postAction(data);
+            const result = await uploadFile(data, (event) => {
+                if (event.lengthComputable && event.total > 0) {
+                    const percentage = Math.round((event.loaded / event.total) * 100);
+                    uploadProgress.value = percentage;
+                    uploadProgressLabel.textContent = `Загрузка файла: ${percentage}%`;
+                } else {
+                    uploadProgress.removeAttribute('value');
+                    uploadProgressLabel.textContent = 'Загрузка файла...';
+                }
+            }, () => {
+                uploadProgress.value = 100;
+                uploadProgressLabel.textContent = 'Обработка файла...';
+            });
             searchInput.value = '';
             onlyDocumentsInput.checked = false;
             onlyVideosInput.checked = false;
@@ -943,6 +1000,9 @@
         } finally {
             uploadButton.disabled = false;
             uploadInput.value = '';
+            uploadProgressWrap.hidden = true;
+            uploadProgress.value = 0;
+            uploadProgressLabel.textContent = '';
         }
     });
 

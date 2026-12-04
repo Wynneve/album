@@ -84,6 +84,16 @@
         return `/api/albums.php?${params}`;
     }
 
+    function setCurrentAlbumId(albumId) {
+        const url = new URL(window.location.href);
+        if (albumId === null) {
+            url.searchParams.delete('id');
+        } else {
+            url.searchParams.set('id', String(albumId));
+        }
+        window.history.replaceState(window.history.state, '', url);
+    }
+
     function makeAlbumButton(album) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -184,6 +194,7 @@
     function clearAlbum() {
         state.selectedId = null;
         state.selected = null;
+        setCurrentAlbumId(null);
         selectedElement.hidden = true;
         emptyState.hidden = false;
         updateSelectedThumb();
@@ -194,6 +205,7 @@
             const album = await request(`/api/albums.php?api=details&id=${encodeURIComponent(id)}`);
             state.selected = album;
             state.selectedId = album.id;
+            setCurrentAlbumId(album.id);
             state.editing = false;
             detailHeading.classList.remove('is-editing');
             emptyState.hidden = true;

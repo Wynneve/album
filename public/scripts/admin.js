@@ -1,5 +1,6 @@
 (() => {
     const userList = document.getElementById('admin-user-list');
+    const currentUserId = Number(userList.dataset.currentUserId);
     const userMessage = document.getElementById('admin-users-message');
     const userSearch = document.getElementById('admin-user-search');
     const userPagination = document.getElementById('admin-user-pagination');
@@ -60,6 +61,10 @@
             checkbox.type = 'checkbox';
             checkbox.checked = user.admin;
             checkbox.setAttribute('aria-label', `Администратор: ${user.callsign}`);
+            if (user.id === currentUserId) {
+                checkbox.disabled = true;
+                checkbox.title = 'Нельзя снять права администратора с собственного аккаунта';
+            }
             checkbox.addEventListener('change', () => setAdmin(user, checkbox));
             adminCell.append(checkbox);
             row.append(identityCell, adminCell);
