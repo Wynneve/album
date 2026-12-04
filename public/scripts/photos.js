@@ -51,6 +51,7 @@
         imageZoomed: false,
         zoomTransitionHandler: null,
         pickingCaptionId: null,
+        captionDrag: null,
         detailRequest: 0,
         listRequest: 0,
         searchTimer: null,
@@ -970,6 +971,12 @@
         }
 
         item.classList.add('is-dragging');
+        state.captionDrag = {
+            photoId: state.selectedId,
+            captionIds: Array.from(captionList.querySelectorAll('.caption-item'))
+                .map((captionItem) => Number(captionItem.dataset.captionId)),
+            dropped: false
+        };
         if (event.dataTransfer) {
             event.dataTransfer.effectAllowed = 'move';
             event.dataTransfer.setData('text/plain', item.dataset.captionId);
@@ -980,29 +987,44 @@
         const targetItem = event.target instanceof Element
             ? event.target.closest('.caption-item')
             : null;
-        if (!draggedItem || !targetItem || draggedItem === targetItem) {
+        if (!draggedItem || !state.captionDrag) {
             return;
         }
 
         event.preventDefault();
+        if (!targetItem || draggedItem === targetItem) {
+            return;
+        }
+
         const bounds = targetItem.getBoundingClientRect();
         const insertBefore = event.clientY < bounds.top + bounds.height / 2;
         captionList.insertBefore(draggedItem, insertBefore ? targetItem : targetItem.nextSibling);
     });
     captionList.addEventListener('drop', async (event) => {
         const draggedItem = captionList.querySelector('.caption-item.is-dragging');
-        if (!draggedItem || !state.selected?.can_manage || captionNewestFirstInput.checked) {
+        const drag = state.captionDrag;
+        if (!draggedItem || !drag || !state.selected?.can_manage || captionNewestFirstInput.checked) {
             return;
         }
 
         event.preventDefault();
+        drag.dropped = true;
         const captionIds = Array.from(captionList.querySelectorAll('.caption-item'))
             .map((item) => Number(item.dataset.captionId));
+        if (captionIds.length === drag.captionIds.length
+            && captionIds.every((id, index) => id === drag.captionIds[index])) {
+            return;
+        }
         await saveCaptionOrder(captionIds);
     });
     captionList.addEventListener('dragend', () => {
         for (const item of captionList.querySelectorAll('.caption-item.is-dragging')) {
             item.classList.remove('is-dragging');
+        }
+        const drag = state.captionDrag;
+        state.captionDrag = null;
+        if (drag && !drag.dropped && state.selected && state.selectedId === drag.photoId) {
+            renderCaptions(state.selected.captions);
         }
     });
     fullscreenButton.addEventListener('click', () => {
