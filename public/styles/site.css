@@ -190,6 +190,7 @@
 
 .admin-user-table {
     width: 100%;
+    min-width: 46rem;
     border-collapse: collapse;
     text-align: left;
 }
@@ -213,12 +214,57 @@
     white-space: nowrap;
 }
 
-.admin-user-table td input {
+.admin-user-table__admin {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.admin-user-table td input[type="checkbox"] {
     width: 1.1rem;
     height: 1.1rem;
     margin: 0 0.15rem;
     vertical-align: middle;
     cursor: pointer;
+}
+
+.admin-user-table__password-form {
+    display: flex;
+    min-width: 15rem;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.admin-user-table__password-form input[type="password"] {
+    width: 100%;
+    min-width: 0;
+    padding: 0.45rem;
+    border: 1px solid #9ca3af;
+    border-radius: 0.35rem;
+    font: inherit;
+}
+
+.admin-user-table__password-form button,
+.admin-user-table__delete-button {
+    padding: 0.45rem 0.6rem;
+    border: 1px solid #d1d5db;
+    border-radius: 0.35rem;
+    background: #f9fafb;
+    color: #1f2937;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.admin-user-table__delete-button {
+    border-color: #fecaca;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.admin-user-table__password-form button:disabled,
+.admin-user-table__delete-button:disabled {
+    cursor: default;
+    opacity: 0.6;
 }
 
 .personal-message--error {

@@ -2,7 +2,10 @@
 require dirname(__DIR__, 2) . '/src/bootstrap.php';
 
 use App\Models\User;
+use App\Models\Photo;
+use App\Services\PhotoStorage;
 use App\Services\SiteSettings;
+use Illuminate\Database\Capsule\Manager as Capsule;
 
 global $USER;
 
@@ -101,6 +104,65 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
         $target->admin = $isAdmin === '1';
         $target->save();
         $respond(['updated' => true]);
+    }
+
+    if($action === 'set_password') {
+        $targetId = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT);
+        $password = $_POST['password'] ?? null;
+        if($targetId === false || $targetId < 1
+            || !is_string($password) || $password === '' || strlen($password) > 4096) {
+            $respond(['error' => 'Пароль должен содержать от 1 до 4096 байт.'], 400);
+        }
+
+        $target = User::find($targetId);
+        if(!$target) {
+            $respond(['error' => 'Пользователь не найден.'], 404);
+        }
+
+        $target->password_hash = password_hash($password, PASSWORD_DEFAULT);
+        if(!$target->save()) {
+            $respond(['error' => 'Не удалось сохранить новый пароль.'], 500);
+        }
+        $respond(['updated' => true]);
+    }
+
+    if($action === 'delete_user') {
+        $targetId = filter_var($_POST['user_id'] ?? null, FILTER_VALIDATE_INT);
+        if($targetId === false || $targetId < 1) {
+            $respond(['error' => 'Некорректный пользователь.'], 400);
+        }
+
+        $currentUserId = (int) $USER->id;
+        $result = Capsule::connection()->transaction(
+            static function () use ($targetId, $currentUserId): array {
+                $admins = User::where('admin', true)->lockForUpdate()->get(['id']);
+                $target = User::where('id', $targetId)->lockForUpdate()->first();
+                if(!$target) {
+                    return ['error' => 'Пользователь не найден.', 'status' => 404];
+                }
+                if((int) $target->id === $currentUserId) {
+                    return ['error' => 'Удалите свой аккаунт из личного кабинета.', 'status' => 409];
+                }
+                if($target->admin && $admins->count() <= 1) {
+                    return ['error' => 'Нельзя удалить последнего администратора.', 'status' => 409];
+                }
+
+                $photoFiles = Photo::where('uploader_id', $target->id)->pluck('file')->all();
+                if(!$target->delete()) {
+                    return ['error' => 'Не удалось удалить пользователя.', 'status' => 500];
+                }
+
+                return ['photo_files' => $photoFiles];
+            }
+        );
+        if(isset($result['error'])) {
+            $respond(['error' => $result['error']], $result['status']);
+        }
+
+        foreach($result['photo_files'] as $photoFile) {
+            PhotoStorage::deleteIfUnreferenced((string) $photoFile);
+        }
+        $respond(['deleted' => true]);
     }
 
     if($action === 'save_upload_limits') {

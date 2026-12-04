@@ -165,7 +165,9 @@ $uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
                         <thead>
                             <tr>
                                 <th scope="col">Пользователь</th>
-                                <th scope="col">Администратор</th>
+                                <th scope="col" class="admin-user-table__admin">Администратор</th>
+                                <th scope="col">Новый пароль</th>
+                                <th scope="col">Удаление аккаунта</th>
                             </tr>
                         </thead>
                         <tbody id="admin-user-list" data-current-user-id="<?= (int) $USER->id ?>"></tbody>

@@ -46,6 +46,52 @@
         }
     }
 
+    async function setPassword(user, form) {
+        const passwordInput = form.querySelector('input[type="password"]');
+        const saveButton = form.querySelector('button[type="submit"]');
+        const password = passwordInput.value;
+        if (!password) {
+            return;
+        }
+
+        const data = new FormData();
+        data.set('action', 'set_password');
+        data.set('user_id', String(user.id));
+        data.set('password', password);
+        passwordInput.disabled = true;
+        saveButton.disabled = true;
+        try {
+            await request('/api/admin.php?api=action', { method: 'POST', body: data });
+            passwordInput.value = '';
+            notify('Пароль пользователя изменён.');
+        } catch (error) {
+            notify(error.message, true);
+        } finally {
+            passwordInput.disabled = false;
+            saveButton.disabled = false;
+        }
+    }
+
+    async function deleteUser(user, button) {
+        if (!window.confirm(`Удалить аккаунт пользователя «${user.callsign}»? Это действие нельзя отменить.`)) {
+            return;
+        }
+
+        const data = new FormData();
+        data.set('action', 'delete_user');
+        data.set('user_id', String(user.id));
+        button.disabled = true;
+        try {
+            await request('/api/admin.php?api=action', { method: 'POST', body: data });
+            notify('Аккаунт пользователя удалён.');
+            await loadUsers(userPage);
+        } catch (error) {
+            notify(error.message, true);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
     function renderUsers(users) {
         userList.replaceChildren();
         for (const user of users) {
@@ -67,7 +113,39 @@
             }
             checkbox.addEventListener('change', () => setAdmin(user, checkbox));
             adminCell.append(checkbox);
-            row.append(identityCell, adminCell);
+
+            const passwordCell = document.createElement('td');
+            const passwordForm = document.createElement('form');
+            passwordForm.className = 'admin-user-table__password-form';
+            const passwordInput = document.createElement('input');
+            passwordInput.type = 'password';
+            passwordInput.maxLength = 4096;
+            passwordInput.required = true;
+            passwordInput.autocomplete = 'new-password';
+            passwordInput.setAttribute('aria-label', `Новый пароль: ${user.callsign}`);
+            const passwordButton = document.createElement('button');
+            passwordButton.type = 'submit';
+            passwordButton.textContent = 'Сохранить';
+            passwordForm.append(passwordInput, passwordButton);
+            passwordForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                setPassword(user, passwordForm);
+            });
+            passwordCell.append(passwordForm);
+
+            const deleteCell = document.createElement('td');
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.className = 'admin-user-table__delete-button';
+            deleteButton.textContent = 'Удалить аккаунт';
+            deleteButton.addEventListener('click', () => deleteUser(user, deleteButton));
+            if (user.id === currentUserId) {
+                deleteButton.disabled = true;
+                deleteButton.title = 'Свой аккаунт можно удалить в личном кабинете';
+            }
+            deleteCell.append(deleteButton);
+
+            row.append(identityCell, adminCell, passwordCell, deleteCell);
             userList.append(row);
         }
     }
