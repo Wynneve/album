@@ -131,12 +131,7 @@ $uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
 
         <section class="personal-card" aria-labelledby="account-title">
             <h2 id="account-title">Изменить данные</h2>
-            <?php if($error !== ''): ?>
-                <p class="personal-message personal-message--error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
-            <?php elseif($success !== ''): ?>
-                <p class="personal-message personal-message--success" role="status"><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></p>
-            <?php endif; ?>
-            <form class="personal-form" method="post" action="/personal.php">
+            <form id="personal-form" class="personal-form" method="post" action="/personal.php">
                 <div class="personal-form__row">
                     <label for="name">Имя</label>
                     <input id="name" name="name" type="text" maxlength="100" value="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>">
@@ -155,8 +150,20 @@ $uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
         <?php if($isAdmin): ?>
             <section class="personal-card" aria-labelledby="admin-users-title">
                 <h2 id="admin-users-title">Пользователи</h2>
+                <input id="admin-user-search" class="admin-user-search" type="search" maxlength="100" placeholder="Поиск пользователей" aria-label="Поиск пользователей">
                 <p id="admin-users-message" class="personal-message" role="status">Загрузка пользователей...</p>
-                <ul id="admin-user-list" class="admin-user-list"></ul>
+                <div class="admin-user-table-wrap">
+                    <table class="admin-user-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Пользователь</th>
+                                <th scope="col">Администратор</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-user-list"></tbody>
+                    </table>
+                </div>
+                <nav id="admin-user-pagination" class="photo-pagination" aria-label="Страницы пользователей" hidden></nav>
             </section>
 
             <section class="personal-card" aria-labelledby="admin-settings-title">
@@ -175,11 +182,12 @@ $uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
                         <button class="personal-form__save" type="submit">Сохранить</button>
                     </div>
                 </form>
-                <p id="admin-settings-message" class="personal-message" role="status"></p>
             </section>
         <?php endif; ?>
     </div>
 </main>
+<p id="site-toast" class="photo-action-message<?= $error !== '' ? ' is-error' : '' ?>" role="status" aria-live="polite"><?= htmlspecialchars($error !== '' ? $error : $success, ENT_QUOTES, 'UTF-8') ?></p>
+<script src="/scripts/personal.js?v=<?= filemtime(__DIR__ . '/scripts/personal.js') ?>" defer></script>
 <?php if($isAdmin): ?>
     <script src="/scripts/admin.js?v=<?= filemtime(__DIR__ . '/scripts/admin.js') ?>" defer></script>
 <?php endif; ?>

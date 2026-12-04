@@ -25,9 +25,36 @@ if(!$USER->admin) {
 
 $apiAction = $_GET['api'] ?? ($_SERVER['REQUEST_METHOD'] === 'POST' ? 'action' : null);
 if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'dashboard') {
-    $users = User::query()
-        ->select(['id', 'callsign', 'name', 'admin'])
+    $respond(['upload_limits' => SiteSettings::uploadLimits()]);
+}
+
+if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'users') {
+    $search = $_GET['q'] ?? '';
+    $page = filter_var($_GET['page'] ?? '1', FILTER_VALIDATE_INT);
+    if(!is_string($search) || strlen($search) > 100) {
+        $respond(['error' => 'Некорректный поисковый запрос.'], 400);
+    }
+    if($page === false || $page < 1) {
+        $respond(['error' => 'Некорректный номер страницы.'], 400);
+    }
+
+    $query = User::query()->select(['id', 'callsign', 'name', 'admin']);
+    $search = trim($search);
+    if($search !== '') {
+        $pattern = '%' . addcslashes($search, '\\%_') . '%';
+        $query->where(static function ($matches) use ($pattern): void {
+            $matches->where('callsign', 'like', $pattern)
+                ->orWhere('name', 'like', $pattern);
+        });
+    }
+
+    $pageSize = 20;
+    $total = (clone $query)->count();
+    $totalPages = max(1, (int) ceil($total / $pageSize));
+    $page = min($page, $totalPages);
+    $users = $query
         ->orderBy('callsign')
+        ->forPage($page, $pageSize)
         ->get()
         ->map(static fn ($user): array => [
             'id' => (int) $user->id,
@@ -40,7 +67,8 @@ if($_SERVER['REQUEST_METHOD'] === 'GET' && $apiAction === 'dashboard') {
 
     $respond([
         'users' => $users,
-        'upload_limits' => SiteSettings::uploadLimits(),
+        'page' => $page,
+        'total_pages' => $totalPages,
     ]);
 }
 
