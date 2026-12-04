@@ -7,6 +7,7 @@ use App\Models\Photo;
 use App\Models\User;
 use App\Services\PhotoStorage;
 use App\Services\SiteSettings;
+use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\QueryException;
 
 global $USER;
@@ -60,18 +61,25 @@ $displayName = static function (?User $user): string {
 $serializePhoto = static function (Photo $photo) use ($displayName, $userId, $isAdmin): array {
     $captions = [];
     if(!$photo->is_document && !$photo->is_video) {
-        $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId, $isAdmin): array {
-            return [
-                'id' => (int) $caption->id,
-                'text' => (string) $caption->text,
-                'font' => $caption->font ?: 'Arial',
-                'size' => (int) ($caption->size ?: 24),
-                'position_x' => $caption->position_x === null ? null : (int) $caption->position_x,
-                'position_y' => $caption->position_y === null ? null : (int) $caption->position_y,
-                'writer' => $displayName($caption->writer),
-                'can_edit' => $isAdmin || (int) $caption->writer_id === $userId,
-            ];
-        })->values()->all();
+        $captions = $photo->captions
+            ->sort(static function ($left, $right): int {
+                $leftOrder = $left->sort ?? $left->id;
+                $rightOrder = $right->sort ?? $right->id;
+                return ($leftOrder <=> $rightOrder) ?: ($left->id <=> $right->id);
+            })
+            ->map(static function (Caption $caption) use ($displayName, $userId, $isAdmin): array {
+                return [
+                    'id' => (int) $caption->id,
+                    'sort' => $caption->sort === null ? null : (int) $caption->sort,
+                    'text' => (string) $caption->text,
+                    'font' => $caption->font ?: 'Arial',
+                    'size' => (int) ($caption->size ?: 24),
+                    'position_x' => $caption->position_x === null ? null : (int) $caption->position_x,
+                    'position_y' => $caption->position_y === null ? null : (int) $caption->position_y,
+                    'writer' => $displayName($caption->writer),
+                    'can_edit' => $isAdmin || (int) $caption->writer_id === $userId,
+                ];
+            })->values()->all();
     }
 
     $albums = $photo->albums
@@ -584,6 +592,57 @@ if($apiAction !== null) {
 
             $caption->fill($readCaptionFields());
             $caption->save();
+            $respond(['updated' => true]);
+        }
+
+        if($action === 'reorder_captions') {
+            $photo = $findOwnedPhoto($readId($_POST['photo_id'] ?? null));
+            $findCaptionPhoto((int) $photo->id);
+            $captionIdsValue = $_POST['caption_ids'] ?? null;
+            if(!is_string($captionIdsValue)) {
+                $respond(['error' => 'Некорректный порядок подписей.'], 400);
+            }
+            $captionIds = json_decode($captionIdsValue, true);
+            if(!is_array($captionIds) || !array_is_list($captionIds)) {
+                $respond(['error' => 'Некорректный порядок подписей.'], 400);
+            }
+            foreach($captionIds as $captionId) {
+                if(!is_int($captionId) || $captionId < 1) {
+                    $respond(['error' => 'Некорректный порядок подписей.'], 400);
+                }
+            }
+            if(count(array_unique($captionIds)) !== count($captionIds)) {
+                $respond(['error' => 'Подпись указана в порядке несколько раз.'], 400);
+            }
+
+            $photoId = (int) $photo->id;
+            $updated = Capsule::connection()->transaction(static function () use ($photoId, $captionIds): bool {
+                $captions = Caption::where('photo_id', $photoId)
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+                if($captions->count() !== count($captionIds)) {
+                    return false;
+                }
+
+                $orderedCaptions = [];
+                foreach($captionIds as $captionId) {
+                    $caption = $captions->get($captionId);
+                    if(!$caption) {
+                        return false;
+                    }
+                    $orderedCaptions[] = $caption;
+                }
+
+                foreach($orderedCaptions as $index => $caption) {
+                    $caption->sort = $index + 1;
+                    $caption->save();
+                }
+                return true;
+            });
+            if(!$updated) {
+                $respond(['error' => 'Состав подписей изменился. Обновите страницу и попробуйте снова.'], 409);
+            }
             $respond(['updated' => true]);
         }
 

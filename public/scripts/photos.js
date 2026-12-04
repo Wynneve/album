@@ -33,6 +33,8 @@
     const captionEditor = document.getElementById('caption-editor');
     const captionList = document.getElementById('caption-list');
     const captionsTitle = document.getElementById('captions-title');
+    const captionOrderToggle = document.getElementById('caption-order-toggle');
+    const captionNewestFirstInput = document.getElementById('caption-newest-first');
     const albumsList = document.getElementById('photo-albums');
     const albumSearchInput = document.getElementById('photo-album-search');
     const albumResults = document.getElementById('photo-album-results');
@@ -493,7 +495,7 @@
         size.type = 'number';
         size.min = '8';
         size.max = '96';
-        size.value = caption ? String(caption.size) : '24';
+        size.value = caption ? String(caption.size) : '18';
         size.setAttribute('aria-label', 'Размер шрифта');
         options.append(font, size);
 
@@ -583,10 +585,25 @@
             return;
         }
 
-        for (const caption of captions) {
+        const orderedCaptions = [...captions].sort((left, right) => {
+            if (captionNewestFirstInput.checked) {
+                return right.id - left.id;
+            }
+            const leftOrder = left.sort ?? left.id;
+            const rightOrder = right.sort ?? right.id;
+            return (leftOrder - rightOrder) || (left.id - right.id);
+        });
+        const canReorder = Boolean(state.selected?.can_manage) && !captionNewestFirstInput.checked;
+
+        for (const caption of orderedCaptions) {
             const item = document.createElement('article');
             item.className = 'caption-item';
             item.dataset.captionId = String(caption.id);
+            item.draggable = canReorder;
+            if (canReorder) {
+                item.classList.add('is-draggable');
+                item.title = 'Перетащите подпись, чтобы изменить порядок';
+            }
 
             const text = document.createElement('p');
             text.className = 'caption-item__text';
@@ -663,6 +680,30 @@
             item.addEventListener('mouseenter', () => setCaptionHighlight(caption.id, true));
             item.addEventListener('mouseleave', () => setCaptionHighlight(caption.id, false));
             captionList.append(item);
+        }
+    }
+
+    async function saveCaptionOrder(captionIds) {
+        if (!state.selected || !state.selected.can_manage) {
+            return;
+        }
+
+        const photoId = state.selectedId;
+        const data = new FormData();
+        data.set('action', 'reorder_captions');
+        data.set('photo_id', String(photoId));
+        data.set('caption_ids', JSON.stringify(captionIds));
+        try {
+            await postAction(data);
+            if (state.selectedId === photoId) {
+                await showPhoto(photoId);
+            }
+            showActionMessage('Порядок подписей сохранён.');
+        } catch (error) {
+            if (state.selected && state.selectedId === photoId) {
+                await showPhoto(photoId);
+            }
+            showActionMessage(error.message, true);
         }
     }
 
@@ -817,6 +858,7 @@
         captionList.hidden = usesContent;
         captionsVisibleInput.checked = state.captionsVisible;
         deletePhotoButton.hidden = !photo.can_manage;
+        captionOrderToggle.hidden = usesContent;
 
         if (usesContent) {
             captionList.replaceChildren();
@@ -912,6 +954,56 @@
     captionsVisibleInput.addEventListener('change', () => {
         state.captionsVisible = captionsVisibleInput.checked;
         renderOverlays();
+    });
+    captionNewestFirstInput.addEventListener('change', () => {
+        if (state.selected) {
+            renderCaptions(state.selected.captions);
+        }
+    });
+    captionList.addEventListener('dragstart', (event) => {
+        const item = event.target instanceof Element
+            ? event.target.closest('.caption-item')
+            : null;
+        if (!item || !item.draggable || captionNewestFirstInput.checked) {
+            event.preventDefault();
+            return;
+        }
+
+        item.classList.add('is-dragging');
+        if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', item.dataset.captionId);
+        }
+    });
+    captionList.addEventListener('dragover', (event) => {
+        const draggedItem = captionList.querySelector('.caption-item.is-dragging');
+        const targetItem = event.target instanceof Element
+            ? event.target.closest('.caption-item')
+            : null;
+        if (!draggedItem || !targetItem || draggedItem === targetItem) {
+            return;
+        }
+
+        event.preventDefault();
+        const bounds = targetItem.getBoundingClientRect();
+        const insertBefore = event.clientY < bounds.top + bounds.height / 2;
+        captionList.insertBefore(draggedItem, insertBefore ? targetItem : targetItem.nextSibling);
+    });
+    captionList.addEventListener('drop', async (event) => {
+        const draggedItem = captionList.querySelector('.caption-item.is-dragging');
+        if (!draggedItem || !state.selected?.can_manage || captionNewestFirstInput.checked) {
+            return;
+        }
+
+        event.preventDefault();
+        const captionIds = Array.from(captionList.querySelectorAll('.caption-item'))
+            .map((item) => Number(item.dataset.captionId));
+        await saveCaptionOrder(captionIds);
+    });
+    captionList.addEventListener('dragend', () => {
+        for (const item of captionList.querySelectorAll('.caption-item.is-dragging')) {
+            item.classList.remove('is-dragging');
+        }
     });
     fullscreenButton.addEventListener('click', () => {
         if (state.lightboxOpen) {

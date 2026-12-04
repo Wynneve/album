@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $photo_id
  * @property int $writer_id
+ * @property int|null $sort
  * @property string|null $font
  * @property int|null $size
  * @property int|null $position_x Horizontal coordinate in source-image pixels
@@ -29,11 +30,13 @@ class Caption extends Model
         'position_x',
         'position_y',
         'text',
+        'sort',
     ];
 
     protected $casts = [
         'photo_id' => 'integer',
         'writer_id' => 'integer',
+        'sort' => 'integer',
         'size' => 'integer',
         'position_x' => 'integer',
         'position_y' => 'integer',

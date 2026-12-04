@@ -22,9 +22,9 @@ if(empty($USER)) {
     <div class="photos-layout">
         <section class="photos-panel photos-sidebar" aria-labelledby="photos-title">
             <h1 id="photos-title">Фотографии</h1>
-            <form id="photo-search-form" class="photo-search">
+            <form id="photo-search-form" class="site-search">
                 <input id="photo-search" type="search" placeholder="Поиск" aria-label="Поиск фотографий">
-                <span class="photo-search__icon" aria-hidden="true">
+                <span class="site-search__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="10.8" cy="10.8" r="6.8"></circle>
                         <path d="m16 16 5 5"></path>
@@ -93,6 +93,10 @@ if(empty($USER)) {
                     <section class="photo-subpanel" aria-labelledby="captions-title">
                         <div class="photo-subpanel__heading">
                             <h2 id="captions-title">Подписи</h2>
+                            <label id="caption-order-toggle" class="caption-order-toggle">
+                                <input id="caption-newest-first" type="checkbox">
+                                Новые сверху
+                            </label>
                             <button id="caption-add" class="small-button add-badge" type="button">Добавить</button>
                         </div>
                         <div id="caption-editor"></div>
@@ -103,7 +107,15 @@ if(empty($USER)) {
                         <ul id="photo-albums" class="photo-albums"></ul>
                         <div class="photo-album-picker">
                             <label for="photo-album-search">Добавить в альбом</label>
-                            <input id="photo-album-search" type="search" placeholder="Поиск альбомов" autocomplete="off">
+                            <div class="site-search">
+                                <input id="photo-album-search" type="search" placeholder="Поиск альбомов" autocomplete="off">
+                                <span class="site-search__icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                                        <path d="m16 16 5 5"></path>
+                                    </svg>
+                                </span>
+                            </div>
                             <div id="photo-album-results" class="photo-album-results"></div>
                         </div>
                     </section>

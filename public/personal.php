@@ -150,7 +150,15 @@ $uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
         <?php if($isAdmin): ?>
             <section class="personal-card" aria-labelledby="admin-users-title">
                 <h2 id="admin-users-title">Пользователи</h2>
-                <input id="admin-user-search" class="admin-user-search" type="search" maxlength="100" placeholder="Поиск пользователей" aria-label="Поиск пользователей">
+                <div class="site-search admin-user-search">
+                    <input id="admin-user-search" type="search" maxlength="100" placeholder="Поиск пользователей" aria-label="Поиск пользователей">
+                    <span class="site-search__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                            <path d="m16 16 5 5"></path>
+                        </svg>
+                    </span>
+                </div>
                 <p id="admin-users-message" class="personal-message" role="status">Загрузка пользователей...</p>
                 <div class="admin-user-table-wrap">
                     <table class="admin-user-table">

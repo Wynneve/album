@@ -21,9 +21,9 @@ if(empty($USER)) {
     <div class="photos-layout">
         <section class="photos-panel photos-sidebar" aria-labelledby="albums-title">
             <h1 id="albums-title">Альбомы</h1>
-            <form id="album-search-form" class="photo-search">
+            <form id="album-search-form" class="site-search">
                 <input id="album-search" type="search" placeholder="Поиск" aria-label="Поиск альбомов">
-                <span class="photo-search__icon" aria-hidden="true">
+                <span class="site-search__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="10.8" cy="10.8" r="6.8"></circle>
                         <path d="m16 16 5 5"></path>
