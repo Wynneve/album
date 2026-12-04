@@ -90,7 +90,9 @@ $serializeAlbum = static function (Album $album) use ($displayName, $userId, $is
         'cover_id' => $coverPhoto ? (int) $coverPhoto->id : null,
         'photos' => $photos->map(static fn (Photo $photo): array => [
             'id' => (int) $photo->id,
-            'file_url' => PhotoStorage::url((int) $photo->id),
+            'preview_url' => $photo->is_video
+                ? PhotoStorage::url((int) $photo->id)
+                : PhotoStorage::thumbnailUrl((int) $photo->id, 'medium'),
             'uploader' => $displayName($photo->uploader),
             'is_video' => (bool) $photo->is_video,
         ])->values()->all(),
@@ -179,7 +181,11 @@ if($apiAction !== null) {
                 'is_mine' => (int) $album->author_id === $userId,
                 'can_manage' => $isAdmin || (int) $album->author_id === $userId,
                 'author' => $displayName($album->author),
-                'cover_url' => $cover ? PhotoStorage::url((int) $cover->id) : null,
+                'cover_url' => $cover
+                    ? ($cover->is_video
+                        ? PhotoStorage::url((int) $cover->id)
+                        : PhotoStorage::thumbnailUrl((int) $cover->id, 'medium'))
+                    : null,
                 'cover_is_video' => (bool) ($cover && $cover->is_video),
             ];
         })->values()->all();

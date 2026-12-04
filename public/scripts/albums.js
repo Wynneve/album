@@ -247,7 +247,7 @@
             media.className = 'album-photo-card__media';
             if (photo.is_video) {
                 const video = document.createElement('video');
-                video.src = photo.file_url;
+                video.src = photo.preview_url;
                 video.muted = true;
                 video.playsInline = true;
                 video.preload = 'metadata';
@@ -258,7 +258,7 @@
                 media.append(badge);
             } else {
                 const image = document.createElement('img');
-                image.src = photo.file_url;
+                image.src = photo.preview_url;
                 image.alt = `Файл #${photo.id}`;
                 image.loading = 'lazy';
                 media.append(image);

@@ -254,7 +254,9 @@ if($apiAction !== null) {
         $totalPages = max(1, (int) ceil($total / $pageSize));
         $items = $photos->take($pageSize)->map(static fn ($photo): array => [
             'id' => (int) $photo->id,
-            'file_url' => PhotoStorage::url((int) $photo->id),
+            'preview_url' => $photo->is_video
+                ? PhotoStorage::url((int) $photo->id)
+                : PhotoStorage::thumbnailUrl((int) $photo->id, 'small'),
             'uploader' => $displayName($photo->uploader),
             'is_mine' => (int) $photo->uploader_id === $userId,
             'can_manage' => $isAdmin || (int) $photo->uploader_id === $userId,
@@ -466,6 +468,18 @@ if($apiAction !== null) {
                     error_log('Photo upload failed: unable to move uploaded file.'
                         . (isset($error['message']) ? ' ' . $error['message'] : ''));
                     $respond(['error' => 'Не удалось сохранить файл. Проверьте права доступа и свободное место на сервере.'], 500);
+                }
+            }
+
+            if(!$isVideo) {
+                try {
+                    PhotoStorage::ensureThumbnails($filename);
+                } catch(\RuntimeException $exception) {
+                    error_log('Photo upload failed while generating thumbnails: ' . $exception->getMessage());
+                    if(!$storedExistingFile) {
+                        PhotoStorage::deleteIfUnreferenced($filename);
+                    }
+                    $respond(['error' => 'Не удалось создать миниатюры фотографии.'], 500);
                 }
             }
 

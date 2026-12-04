@@ -153,7 +153,7 @@
         preview.className = 'photo-thumb__preview';
         if (photo.is_video) {
             const thumbnail = document.createElement('video');
-            thumbnail.src = photo.file_url;
+            thumbnail.src = photo.preview_url;
             thumbnail.muted = true;
             thumbnail.playsInline = true;
             thumbnail.preload = 'metadata';
@@ -164,7 +164,7 @@
             preview.append(badge);
         } else {
             const thumbnail = document.createElement('img');
-            thumbnail.src = photo.file_url;
+            thumbnail.src = photo.preview_url;
             thumbnail.alt = '';
             thumbnail.loading = 'lazy';
             preview.append(thumbnail);
