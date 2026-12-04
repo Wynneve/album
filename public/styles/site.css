@@ -517,6 +517,30 @@
     background: #111827;
 }
 
+.photo-viewer.is-loading .photo-stage {
+    width: 100%;
+    min-height: 16rem;
+}
+
+.photo-viewer.is-loading .photo-fullscreen-button {
+    display: none;
+}
+
+.photo-media-status {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    margin: 0;
+    place-items: center;
+    color: #fff;
+    text-align: center;
+    pointer-events: none;
+}
+
+.photo-viewer.is-load-error .photo-media-status {
+    color: #fecaca;
+}
+
 .photo-fullscreen-button {
     position: absolute;
     z-index: 2;
@@ -579,6 +603,12 @@
     width: 100%;
     min-height: 16rem;
     max-height: 70vh;
+}
+
+#photo-selected.is-loading .photo-position-help,
+#photo-selected.is-loading .photo-toolbar,
+#photo-selected.is-loading .photo-subcolumns {
+    display: none;
 }
 
 .photo-stage {

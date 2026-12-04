@@ -66,6 +66,7 @@ if(empty($USER)) {
                         <video id="selected-video" controls playsinline preload="metadata" hidden></video>
                         <div id="caption-overlays" class="caption-overlays"></div>
                     </div>
+                    <p id="photo-media-status" class="photo-media-status" role="status" aria-live="polite" hidden></p>
                     <button id="photo-fullscreen-button" class="icon-button photo-fullscreen-button" type="button" title="Открыть полноэкранный просмотр" aria-label="Открыть полноэкранный просмотр" aria-controls="photo-lightbox" aria-expanded="false">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"></path></svg>
                     </button>

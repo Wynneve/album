@@ -22,6 +22,7 @@
     const image = document.getElementById('selected-photo');
     const video = document.getElementById('selected-video');
     const overlays = document.getElementById('caption-overlays');
+    const mediaStatus = document.getElementById('photo-media-status');
     const positionHelp = document.getElementById('photo-position-help');
     const publicInput = document.getElementById('photo-public');
     const documentInput = document.getElementById('photo-is-document');
@@ -285,7 +286,26 @@
         state.selected = null;
         setCurrentPhotoId(null);
         state.pickingCaptionId = null;
+        state.captionDrag = null;
         state.detailRequest += 1;
+        selectedElement.classList.remove('is-loading');
+        photoViewer.classList.remove('is-loading', 'is-load-error');
+        mediaStatus.hidden = true;
+        mediaStatus.textContent = '';
+        image.onload = null;
+        image.onerror = null;
+        image.hidden = true;
+        image.removeAttribute('src');
+        video.onloadeddata = null;
+        video.onerror = null;
+        video.pause();
+        video.hidden = true;
+        video.removeAttribute('src');
+        video.load();
+        overlays.replaceChildren();
+        captionEditor.replaceChildren();
+        captionList.replaceChildren();
+        albumsList.replaceChildren();
         selectedElement.hidden = true;
         emptyState.hidden = false;
         positionHelp.hidden = true;
@@ -371,7 +391,8 @@
 
     function renderOverlays() {
         overlays.replaceChildren();
-        if (!state.selected || !state.captionsVisible || !image.naturalWidth || !image.naturalHeight) {
+        if (!state.selected || selectedElement.classList.contains('is-loading')
+            || !state.captionsVisible || !image.naturalWidth || !image.naturalHeight) {
             return;
         }
 
@@ -813,7 +834,79 @@
         }
     }
 
-    function renderPhoto(photo) {
+    function beginPhotoLoad(id) {
+        closePhotoLightbox();
+        resetPhotoZoom();
+        state.selected = null;
+        state.selectedId = Number(id);
+        state.pickingCaptionId = null;
+        state.captionDrag = null;
+        selectedElement.hidden = false;
+        selectedElement.classList.add('is-loading');
+        emptyState.hidden = true;
+        photoViewer.classList.add('is-loading');
+        photoViewer.classList.remove('is-load-error');
+        mediaStatus.hidden = false;
+        mediaStatus.textContent = 'Загрузка файла...';
+        fullscreenButton.hidden = true;
+        positionHelp.hidden = true;
+        stage.classList.remove('is-picking');
+        image.onload = null;
+        image.onerror = null;
+        image.hidden = true;
+        image.removeAttribute('src');
+        video.onloadeddata = null;
+        video.onerror = null;
+        video.pause();
+        video.hidden = true;
+        video.removeAttribute('src');
+        video.load();
+        overlays.replaceChildren();
+        captionEditor.replaceChildren();
+        captionList.replaceChildren();
+        albumsList.replaceChildren();
+        setCurrentPhotoId(state.selectedId);
+        updateSelectedThumb();
+    }
+
+    function isCurrentMedia(photo, requestId, media) {
+        const expectedSource = new URL(photo.file_url, document.baseURI).href;
+        return state.detailRequest === requestId
+            && state.selected?.id === photo.id
+            && media.getAttribute('src') === photo.file_url
+            && (media.currentSrc === '' || media.currentSrc === expectedSource);
+    }
+
+    function finishPhotoMediaLoad(photo, requestId, media) {
+        if (!isCurrentMedia(photo, requestId, media)) {
+            return;
+        }
+
+        image.hidden = photo.is_video;
+        video.hidden = !photo.is_video;
+        fullscreenButton.hidden = photo.is_video;
+        selectedElement.classList.remove('is-loading');
+        photoViewer.classList.remove('is-loading', 'is-load-error');
+        mediaStatus.hidden = true;
+        mediaStatus.textContent = '';
+        renderOverlays();
+    }
+
+    function failPhotoMediaLoad(photo, requestId, media, message) {
+        const expectedSource = new URL(photo.file_url, document.baseURI).href;
+        if (state.detailRequest !== requestId
+            || state.selected?.id !== photo.id
+            || media.getAttribute('src') !== photo.file_url
+            || (media.currentSrc !== '' && media.currentSrc !== expectedSource)) {
+            return;
+        }
+
+        photoViewer.classList.add('is-load-error');
+        mediaStatus.textContent = message;
+        showActionMessage(message, true);
+    }
+
+    function renderPhoto(photo, requestId) {
         closePhotoLightbox();
         resetPhotoZoom();
         state.selected = photo;
@@ -822,34 +915,39 @@
         state.pickingCaptionId = null;
         emptyState.hidden = true;
         selectedElement.hidden = false;
+        selectedElement.classList.add('is-loading');
+        photoViewer.classList.add('is-loading');
+        photoViewer.classList.remove('is-load-error');
+        mediaStatus.hidden = false;
+        mediaStatus.textContent = 'Загрузка файла...';
         positionHelp.hidden = true;
         stage.classList.remove('is-picking');
         captionEditor.replaceChildren();
         updateSelectedThumb();
 
+        image.onload = null;
+        image.onerror = null;
+        image.hidden = true;
+        video.onloadeddata = null;
+        video.onerror = null;
+        video.hidden = true;
+        fullscreenButton.hidden = true;
         image.alt = `Файл #${photo.id}`;
         if (photo.is_video) {
             image.removeAttribute('src');
-            image.hidden = true;
-            video.hidden = false;
-            video.src = photo.file_url;
-            video.load();
+            video.pause();
         } else {
             video.pause();
             video.removeAttribute('src');
             video.load();
-            video.hidden = true;
-            image.hidden = false;
-            image.src = photo.file_url;
         }
-        image.onerror = () => showActionMessage('Не удалось загрузить изображение.', true);
+
         ownerLabel.textContent = `От: ${photo.uploader}`;
         publicInput.checked = photo.is_public;
         publicInput.disabled = !photo.can_manage;
         documentInput.checked = photo.is_document;
         documentInput.disabled = !photo.can_manage;
         documentToggle.hidden = photo.is_video;
-        fullscreenButton.hidden = photo.is_video;
         const usesContent = photo.is_document || photo.is_video;
         captionsTitle.textContent = photo.is_video
             ? 'Описание видео'
@@ -860,6 +958,7 @@
         captionsVisibleInput.checked = state.captionsVisible;
         deletePhotoButton.hidden = !photo.can_manage;
         captionOrderToggle.hidden = usesContent;
+        overlays.replaceChildren();
 
         if (usesContent) {
             captionList.replaceChildren();
@@ -876,19 +975,59 @@
             renderCaptions(photo.captions);
         }
         renderAlbums(photo.albums);
-        renderOverlays();
+
+        if (photo.is_video) {
+            video.onloadeddata = () => finishPhotoMediaLoad(photo, requestId, video);
+            video.onerror = () => failPhotoMediaLoad(
+                photo,
+                requestId,
+                video,
+                'Не удалось загрузить видео.'
+            );
+            video.src = photo.file_url;
+            video.load();
+        } else {
+            image.onload = () => finishPhotoMediaLoad(photo, requestId, image);
+            image.onerror = () => failPhotoMediaLoad(
+                photo,
+                requestId,
+                image,
+                'Не удалось загрузить изображение.'
+            );
+            image.src = photo.file_url;
+            if (image.complete) {
+                if (image.naturalWidth > 0) {
+                    finishPhotoMediaLoad(photo, requestId, image);
+                } else {
+                    failPhotoMediaLoad(
+                        photo,
+                        requestId,
+                        image,
+                        'Не удалось загрузить изображение.'
+                    );
+                }
+            }
+        }
     }
 
     async function showPhoto(id) {
+        const photoId = Number(id);
+        if (!state.selected || state.selectedId !== photoId) {
+            beginPhotoLoad(photoId);
+        }
         const requestId = ++state.detailRequest;
         try {
-            const params = new URLSearchParams({ api: 'details', id: String(id) });
+            const params = new URLSearchParams({ api: 'details', id: String(photoId) });
             const photo = await request(`/api/photos.php?${params}`);
             if (requestId === state.detailRequest) {
-                renderPhoto(photo);
+                renderPhoto(photo, requestId);
             }
         } catch (error) {
             if (requestId === state.detailRequest) {
+                if (!state.selected && selectedElement.classList.contains('is-loading')) {
+                    photoViewer.classList.add('is-load-error');
+                    mediaStatus.textContent = 'Не удалось загрузить файл.';
+                }
                 showActionMessage(error.message, true);
             }
         }
@@ -1070,9 +1209,6 @@
             fullscreenButton.focus();
         }
     });
-    image.addEventListener('load', renderOverlays);
-    video.addEventListener('error', () => showActionMessage('Не удалось загрузить видео.', true));
-
     uploadButton.addEventListener('click', () => uploadInput.click());
     uploadInput.addEventListener('change', async () => {
         const file = uploadInput.files[0];
@@ -1203,7 +1339,6 @@
     });
 
     image.addEventListener('click', chooseCaptionPosition);
-    image.addEventListener('load', renderOverlays);
     window.addEventListener('resize', renderOverlays);
 
     const requestedPhotoId = Number(new URLSearchParams(window.location.search).get('id'));
