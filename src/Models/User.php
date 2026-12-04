@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $callsign
  * @property string $password_hash
  * @property string|null $name
+ * @property bool $admin
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Photo> $photos
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Album> $albums
  * @property-read \Illuminate\Database\Eloquent\Collection<int, Caption> $captions
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class User extends Model
 {
     protected $fillable = ['callsign', 'password_hash', 'name', 'created_at', 'updated_at'];
-    protected $casts = ['created_at' => 'date', 'updated_at' => 'date'];
+    protected $casts = ['admin' => 'boolean', 'created_at' => 'date', 'updated_at' => 'date'];
 
     public function photos(): HasMany
     {

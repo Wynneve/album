@@ -6,6 +6,7 @@ use App\Models\Caption;
 use App\Models\Photo;
 use App\Models\User;
 use App\Services\PhotoStorage;
+use App\Services\SiteSettings;
 use Illuminate\Database\QueryException;
 
 global $USER;
@@ -31,6 +32,7 @@ if(empty($USER)) {
 }
 
 $userId = (int) $USER->id;
+$isAdmin = (bool) $USER->admin;
 $allowedFonts = ['Arial', 'Georgia', 'Tahoma', 'Times New Roman', 'Courier New'];
 
 $readId = static function ($value) use ($respond): int {
@@ -55,10 +57,10 @@ $displayName = static function (?User $user): string {
     return $name !== '' ? $name : (string) $user->callsign;
 };
 
-$serializePhoto = static function (Photo $photo) use ($displayName, $userId): array {
+$serializePhoto = static function (Photo $photo) use ($displayName, $userId, $isAdmin): array {
     $captions = [];
     if(!$photo->is_document && !$photo->is_video) {
-        $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId): array {
+        $captions = $photo->captions->map(static function (Caption $caption) use ($displayName, $userId, $isAdmin): array {
             return [
                 'id' => (int) $caption->id,
                 'text' => (string) $caption->text,
@@ -67,16 +69,19 @@ $serializePhoto = static function (Photo $photo) use ($displayName, $userId): ar
                 'position_x' => $caption->position_x === null ? null : (int) $caption->position_x,
                 'position_y' => $caption->position_y === null ? null : (int) $caption->position_y,
                 'writer' => $displayName($caption->writer),
-                'can_edit' => (int) $caption->writer_id === $userId,
+                'can_edit' => $isAdmin || (int) $caption->writer_id === $userId,
             ];
         })->values()->all();
     }
 
     $albums = $photo->albums
-        ->filter(static fn (Album $album): bool => $album->is_public || (int) $album->author_id === $userId)
+        ->filter(static fn (Album $album): bool => $isAdmin || $album->is_public || (int) $album->author_id === $userId)
         ->map(static fn (Album $album): array => [
             'id' => (int) $album->id,
             'topic' => (string) $album->topic,
+            'can_detach' => $isAdmin
+                || (int) $album->author_id === $userId
+                || (int) $photo->uploader_id === $userId,
         ])
         ->values()
         ->all();
@@ -89,27 +94,28 @@ $serializePhoto = static function (Photo $photo) use ($displayName, $userId): ar
         'is_video' => (bool) $photo->is_video,
         'content' => (string) $photo->content,
         'is_mine' => (int) $photo->uploader_id === $userId,
+        'can_manage' => $isAdmin || (int) $photo->uploader_id === $userId,
         'uploader' => $displayName($photo->uploader),
         'captions' => $captions,
         'albums' => $albums,
     ];
 };
 
-$findVisiblePhoto = static function (int $photoId) use ($respond, $userId): Photo {
+$findVisiblePhoto = static function (int $photoId) use ($respond, $userId, $isAdmin): Photo {
     $photo = Photo::find($photoId);
-    if(!$photo || (!$photo->is_public && (int) $photo->uploader_id !== $userId)) {
+    if(!$photo || (!$isAdmin && !$photo->is_public && (int) $photo->uploader_id !== $userId)) {
         $respond(['error' => 'Фотография не найдена.'], 404);
     }
 
     return $photo;
 };
 
-$findOwnedPhoto = static function (int $photoId) use ($respond, $userId): Photo {
+$findOwnedPhoto = static function (int $photoId) use ($respond, $userId, $isAdmin): Photo {
     $photo = Photo::find($photoId);
     if(!$photo) {
         $respond(['error' => 'Фотография не найдена.'], 404);
     }
-    if((int) $photo->uploader_id !== $userId) {
+    if(!$isAdmin && (int) $photo->uploader_id !== $userId) {
         $respond(['error' => 'Недостаточно прав для этой фотографии.'], 403);
     }
 
@@ -168,11 +174,12 @@ if($apiAction !== null) {
             $respond(['error' => 'Некорректный номер страницы.'], 400);
         }
 
-        $query = Photo::query()
-            ->with('uploader:id,callsign,name')
-            ->where(static function ($visibility) use ($userId): void {
+        $query = Photo::query()->with('uploader:id,callsign,name');
+        if(!$isAdmin) {
+            $query->where(static function ($visibility) use ($userId): void {
                 $visibility->where('is_public', true)->orWhere('uploader_id', $userId);
             });
+        }
 
         if($mine === '1') {
             $query->where('uploader_id', $userId);
@@ -195,7 +202,7 @@ if($apiAction !== null) {
         $search = trim($search);
         if($search !== '') {
             $pattern = '%' . $search . '%';
-            $query->where(static function ($matching) use ($pattern, $userId): void {
+            $query->where(static function ($matching) use ($pattern, $userId, $isAdmin): void {
                 $matching
                     ->where(static function ($captionMatches) use ($pattern): void {
                         $captionMatches->where('is_document', false)
@@ -220,11 +227,13 @@ if($apiAction !== null) {
                         $uploader->where('callsign', 'like', $pattern)
                             ->orWhere('name', 'like', $pattern);
                     })
-                    ->orWhereHas('albums', static function ($albums) use ($pattern, $userId): void {
+                    ->orWhereHas('albums', static function ($albums) use ($pattern, $userId, $isAdmin): void {
                         $albums->where('topic', 'like', $pattern)
-                            ->where(static function ($visibility) use ($userId): void {
-                                $visibility->where('is_public', true)
-                                    ->orWhere('author_id', $userId);
+                            ->when(!$isAdmin, static function ($albums) use ($userId): void {
+                                $albums->where(static function ($visibility) use ($userId): void {
+                                    $visibility->where('is_public', true)
+                                        ->orWhere('author_id', $userId);
+                                });
                             });
                     });
             });
@@ -240,6 +249,7 @@ if($apiAction !== null) {
             'file_url' => PhotoStorage::url((int) $photo->id),
             'uploader' => $displayName($photo->uploader),
             'is_mine' => (int) $photo->uploader_id === $userId,
+            'can_manage' => $isAdmin || (int) $photo->uploader_id === $userId,
             'is_video' => (bool) $photo->is_video,
         ])->values()->all();
 
@@ -260,7 +270,7 @@ if($apiAction !== null) {
             'albums:id,topic,author_id,is_public',
         ])->find($photoId);
 
-        if(!$photo || (!$photo->is_public && (int) $photo->uploader_id !== $userId)) {
+        if(!$photo || (!$isAdmin && !$photo->is_public && (int) $photo->uploader_id !== $userId)) {
             $respond(['error' => 'Фотография не найдена.'], 404);
         }
 
@@ -278,32 +288,35 @@ if($apiAction !== null) {
         }
 
         $photoId = isset($_GET['photo_id']) ? $readId($_GET['photo_id']) : null;
-        $query = Album::query()
-            ->with('author:id,callsign,name')
-            ->where(static function ($visibility) use ($userId): void {
+        $query = Album::query()->with('author:id,callsign,name');
+        if(!$isAdmin) {
+            $query->where(static function ($visibility) use ($userId): void {
                 $visibility->where('is_public', true)->orWhere('author_id', $userId);
             });
+        }
 
         $search = trim($search);
         if($search !== '') {
             $pattern = '%' . $search . '%';
-            $query->where(static function ($matching) use ($pattern, $userId): void {
+            $query->where(static function ($matching) use ($pattern, $userId, $isAdmin): void {
                 $matching->where('topic', 'like', $pattern)
                     ->orWhereHas('author', static function ($author) use ($pattern): void {
                         $author->where('callsign', 'like', $pattern)
                             ->orWhere('name', 'like', $pattern);
                     })
-                    ->orWhereHas('photos', static function ($photos) use ($pattern, $userId): void {
+                    ->orWhereHas('photos', static function ($photos) use ($pattern, $userId, $isAdmin): void {
                         $photos
-                            ->where(static function ($visibility) use ($userId): void {
-                                $visibility->where('is_public', true)
-                                    ->orWhere(static function ($ownPrivate) use ($userId): void {
-                                        $ownPrivate->where('uploader_id', $userId)
-                                            ->whereHas('albums', static function ($privateAlbums) use ($userId): void {
-                                                $privateAlbums->where('is_public', false)
-                                                    ->where('author_id', $userId);
-                                            });
-                                    });
+                            ->when(!$isAdmin, static function ($photos) use ($userId): void {
+                                $photos->where(static function ($visibility) use ($userId): void {
+                                    $visibility->where('is_public', true)
+                                        ->orWhere(static function ($ownPrivate) use ($userId): void {
+                                            $ownPrivate->where('uploader_id', $userId)
+                                                ->whereHas('albums', static function ($privateAlbums) use ($userId): void {
+                                                    $privateAlbums->where('is_public', false)
+                                                        ->where('author_id', $userId);
+                                                });
+                                        });
+                                });
                             })
                             ->where(static function ($matches) use ($pattern): void {
                                 $matches->where(static function ($captionMatches) use ($pattern): void {
@@ -334,6 +347,7 @@ if($apiAction !== null) {
             'id' => (int) $album->id,
             'topic' => (string) $album->topic,
             'author' => $displayName($album->author),
+            'can_manage' => $isAdmin || (int) $album->author_id === $userId,
             'is_attached' => in_array((int) $album->id, $photoAlbumIds, true),
         ])->values()->all();
 
@@ -358,7 +372,10 @@ if($apiAction !== null) {
             }
             if($file['error'] !== UPLOAD_ERR_OK) {
                 if(in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
-                    $respond(['error' => 'Максимальный размер файла — 32 МБ.'], 413);
+                    $respond([
+                        'error' => 'Максимальный размер файла на сервере — '
+                            . SiteSettings::MAX_UPLOAD_LIMIT_MB . ' МБ.',
+                    ], 413);
                 }
                 if($file['error'] === UPLOAD_ERR_NO_TMP_DIR) {
                     error_log('Photo upload failed: PHP upload temporary directory is missing.');
@@ -377,9 +394,6 @@ if($apiAction !== null) {
             }
             if($file['size'] < 1) {
                 $respond(['error' => 'Файл пустой.'], 400);
-            }
-            if($file['size'] > 32 * 1024 * 1024) {
-                $respond(['error' => 'Максимальный размер файла — 32 МБ.'], 413);
             }
             if(!is_uploaded_file($file['tmp_name'])) {
                 $respond(['error' => 'Некорректный загруженный файл.'], 400);
@@ -402,6 +416,14 @@ if($apiAction !== null) {
                 $respond(['error' => 'Размер изображения не должен превышать 50 мегапикселей.'], 413);
             }
             $isVideo = $mediaInfo['is_video'];
+            $uploadLimits = SiteSettings::uploadLimits();
+            $limitMb = $uploadLimits[$isVideo ? 'video' : 'photo'];
+            if($file['size'] > $limitMb * 1024 * 1024) {
+                $mediaLabel = $isVideo ? 'видео' : 'фотографии';
+                $respond([
+                    'error' => 'Максимальный размер ' . $mediaLabel . ' — ' . $limitMb . ' МБ.',
+                ], 413);
+            }
 
             $hash = hash_file('sha256', $file['tmp_name']);
             if(!is_string($hash)) {
@@ -512,7 +534,7 @@ if($apiAction !== null) {
             if(!$album) {
                 $respond(['error' => 'Альбом не найден.'], 404);
             }
-            if(!$album->is_public && (int) $album->author_id !== $userId) {
+            if(!$isAdmin && !$album->is_public && (int) $album->author_id !== $userId) {
                 $respond(['error' => 'Альбом недоступен.'], 403);
             }
 
@@ -528,7 +550,7 @@ if($apiAction !== null) {
             if(!$album) {
                 $respond(['error' => 'Альбом не найден.'], 404);
             }
-            if((int) $album->author_id !== $userId && (int) $photo->uploader_id !== $userId) {
+            if(!$isAdmin && (int) $album->author_id !== $userId && (int) $photo->uploader_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для удаления фотографии из альбома.'], 403);
             }
 
@@ -555,7 +577,7 @@ if($apiAction !== null) {
             if(!$caption) {
                 $respond(['error' => 'Подпись не найдена.'], 404);
             }
-            if((int) $caption->writer_id !== $userId) {
+            if(!$isAdmin && (int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
             }
             $findCaptionPhoto((int) $caption->photo_id);
@@ -570,7 +592,7 @@ if($apiAction !== null) {
             if(!$caption) {
                 $respond(['error' => 'Подпись не найдена.'], 404);
             }
-            if((int) $caption->writer_id !== $userId) {
+            if(!$isAdmin && (int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
             }
             $findCaptionPhoto((int) $caption->photo_id);
@@ -592,7 +614,7 @@ if($apiAction !== null) {
             if(!$caption) {
                 $respond(['error' => 'Подпись не найдена.'], 404);
             }
-            if((int) $caption->writer_id !== $userId) {
+            if(!$isAdmin && (int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для изменения подписи.'], 403);
             }
             $findCaptionPhoto((int) $caption->photo_id);
@@ -608,7 +630,7 @@ if($apiAction !== null) {
             if(!$caption) {
                 $respond(['error' => 'Подпись не найдена.'], 404);
             }
-            if((int) $caption->writer_id !== $userId) {
+            if(!$isAdmin && (int) $caption->writer_id !== $userId) {
                 $respond(['error' => 'Недостаточно прав для удаления подписи.'], 403);
             }
             $findCaptionPhoto((int) $caption->photo_id);

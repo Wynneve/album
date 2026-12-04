@@ -639,21 +639,24 @@
                 const link = document.createElement('a');
                 link.href = `/albums.php?id=${encodeURIComponent(album.id)}`;
                 link.textContent = album.topic;
-                const removeButton = makeIconButton('Отвязать от альбома', 'trash', 'caption-delete-button', async () => {
-                    const data = new FormData();
-                    data.set('action', 'detach_album');
-                    data.set('photo_id', String(state.selectedId));
-                    data.set('album_id', String(album.id));
-                    try {
-                        await postAction(data);
-                        await showPhoto(state.selectedId);
-                        await searchAlbums();
-                        showActionMessage('Фотография удалена из альбома.');
-                    } catch (error) {
-                        showActionMessage(error.message, true);
-                    }
-                });
-                item.append(link, removeButton);
+                item.append(link);
+                if (album.can_detach) {
+                    const removeButton = makeIconButton('Отвязать от альбома', 'trash', 'caption-delete-button', async () => {
+                        const data = new FormData();
+                        data.set('action', 'detach_album');
+                        data.set('photo_id', String(state.selectedId));
+                        data.set('album_id', String(album.id));
+                        try {
+                            await postAction(data);
+                            await showPhoto(state.selectedId);
+                            await searchAlbums();
+                            showActionMessage('Фотография удалена из альбома.');
+                        } catch (error) {
+                            showActionMessage(error.message, true);
+                        }
+                    });
+                    item.append(removeButton);
+                }
                 albumsList.append(item);
             }
         }
@@ -758,9 +761,9 @@
         image.onerror = () => showActionMessage('Не удалось загрузить изображение.', true);
         ownerLabel.textContent = `От: ${photo.uploader}`;
         publicInput.checked = photo.is_public;
-        publicInput.disabled = !photo.is_mine;
+        publicInput.disabled = !photo.can_manage;
         documentInput.checked = photo.is_document;
-        documentInput.disabled = !photo.is_mine;
+        documentInput.disabled = !photo.can_manage;
         documentToggle.hidden = photo.is_video;
         fullscreenButton.hidden = photo.is_video;
         const usesContent = photo.is_document || photo.is_video;
@@ -771,11 +774,11 @@
         captionsVisibleInput.closest('label').hidden = usesContent;
         captionList.hidden = usesContent;
         captionsVisibleInput.checked = state.captionsVisible;
-        deletePhotoButton.hidden = !photo.is_mine;
+        deletePhotoButton.hidden = !photo.can_manage;
 
         if (usesContent) {
             captionList.replaceChildren();
-            if (photo.is_mine) {
+            if (photo.can_manage) {
                 captionEditor.append(makeMediaContentForm(photo));
             } else {
                 const content = document.createElement('p');
@@ -944,7 +947,7 @@
     });
 
     publicInput.addEventListener('change', async () => {
-        if (!state.selected || !state.selected.is_mine) {
+        if (!state.selected || !state.selected.can_manage) {
             return;
         }
 
@@ -963,13 +966,13 @@
             showActionMessage(error.message, true);
         } finally {
             if (state.selected) {
-                publicInput.disabled = !state.selected.is_mine;
+                publicInput.disabled = !state.selected.can_manage;
             }
         }
     });
 
     documentInput.addEventListener('change', async () => {
-        if (!state.selected || !state.selected.is_mine) {
+        if (!state.selected || !state.selected.can_manage) {
             return;
         }
 
@@ -991,12 +994,12 @@
             documentInput.checked = previousValue;
             showActionMessage(error.message, true);
         } finally {
-            documentInput.disabled = !state.selected || !state.selected.is_mine;
+            documentInput.disabled = !state.selected || !state.selected.can_manage;
         }
     });
 
     deletePhotoButton.addEventListener('click', async () => {
-        if (!state.selected || !state.selected.is_mine
+        if (!state.selected || !state.selected.can_manage
             || !window.confirm('Удалить файл и все связанные с ним данные?')) {
             return;
         }

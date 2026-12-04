@@ -205,8 +205,8 @@
             publicState.hidden = false;
             topicEditor.hidden = true;
             publicEditor.hidden = true;
-            editButton.hidden = !album.is_mine;
-            deleteButton.hidden = !album.is_mine;
+            editButton.hidden = !album.can_manage;
+            deleteButton.hidden = !album.can_manage;
             setEditIcon(editButton);
             updateSelectedThumb();
             renderPhotos(album);
@@ -253,7 +253,7 @@
             }
             link.append(media);
 
-            if (album.is_mine) {
+            if (album.can_manage) {
                 const coverButton = document.createElement('button');
                 coverButton.type = 'button';
                 coverButton.className = 'album-cover-button';

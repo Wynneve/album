@@ -17,7 +17,8 @@ if($photoId === false || $photoId < 1) {
 
 $photo = Photo::find($photoId);
 $userId = empty($USER) ? 0 : (int) $USER->id;
-if(!$photo || (!$photo->is_public && (int) $photo->uploader_id !== $userId)) {
+$isAdmin = !empty($USER) && (bool) $USER->admin;
+if(!$photo || (!$isAdmin && !$photo->is_public && (int) $photo->uploader_id !== $userId)) {
     http_response_code(404);
     exit;
 }

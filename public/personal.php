@@ -4,6 +4,7 @@ use App\Models\Album;
 use App\Models\Caption;
 use App\Models\Photo;
 use App\Services\PhotoStorage;
+use App\Services\SiteSettings;
 
 global $USER;
 
@@ -91,6 +92,8 @@ $mediaDescriptionMentions = Photo::query()
     )
     ->value('mentions');
 $callsignMentionCount = (int) $albumMentions + (int) $captionMentions + (int) $mediaDescriptionMentions;
+$isAdmin = (bool) $USER->admin;
+$uploadLimits = $isAdmin ? SiteSettings::uploadLimits() : null;
 
 ?>
 <!doctype html>
@@ -149,7 +152,36 @@ $callsignMentionCount = (int) $albumMentions + (int) $captionMentions + (int) $m
                 </div>
             </form>
         </section>
+        <?php if($isAdmin): ?>
+            <section class="personal-card" aria-labelledby="admin-users-title">
+                <h2 id="admin-users-title">Пользователи</h2>
+                <p id="admin-users-message" class="personal-message" role="status">Загрузка пользователей...</p>
+                <ul id="admin-user-list" class="admin-user-list"></ul>
+            </section>
+
+            <section class="personal-card" aria-labelledby="admin-settings-title">
+                <h2 id="admin-settings-title">Настройки сайта</h2>
+                <form id="admin-settings-form" class="personal-form">
+                    <div class="personal-form__row">
+                        <label for="admin-photo-limit">Фото, МБ</label>
+                        <input id="admin-photo-limit" name="photo_limit_mb" type="number" min="1" max="<?= SiteSettings::MAX_UPLOAD_LIMIT_MB ?>" required value="<?= $uploadLimits['photo'] ?>">
+                    </div>
+                    <div class="personal-form__row">
+                        <label for="admin-video-limit">Видео, МБ</label>
+                        <input id="admin-video-limit" name="video_limit_mb" type="number" min="1" max="<?= SiteSettings::MAX_UPLOAD_LIMIT_MB ?>" required value="<?= $uploadLimits['video'] ?>">
+                    </div>
+                    <p class="personal-form__hint">Допустимый диапазон: 1–<?= SiteSettings::MAX_UPLOAD_LIMIT_MB ?> МБ. Новые лимиты применяются сразу.</p>
+                    <div class="personal-form__actions">
+                        <button class="personal-form__save" type="submit">Сохранить</button>
+                    </div>
+                </form>
+                <p id="admin-settings-message" class="personal-message" role="status"></p>
+            </section>
+        <?php endif; ?>
     </div>
 </main>
+<?php if($isAdmin): ?>
+    <script src="/scripts/admin.js?v=<?= filemtime(__DIR__ . '/scripts/admin.js') ?>" defer></script>
+<?php endif; ?>
 </body>
 </html>

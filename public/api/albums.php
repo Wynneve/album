@@ -25,6 +25,7 @@ if(empty($USER)) {
 }
 
 $userId = (int) $USER->id;
+$isAdmin = (bool) $USER->admin;
 $readId = static function ($value) use ($respond): int {
     $id = is_string($value) || is_int($value) ? filter_var($value, FILTER_VALIDATE_INT) : false;
     if($id === false || $id < 1) {
@@ -41,35 +42,37 @@ $displayName = static function (?User $user): string {
     return $name !== '' ? $name : (string) $user->callsign;
 };
 
-$findVisibleAlbum = static function (int $albumId) use ($respond, $userId): Album {
+$findVisibleAlbum = static function (int $albumId) use ($respond, $userId, $isAdmin): Album {
     $album = Album::find($albumId);
-    if(!$album || (!$album->is_public && (int) $album->author_id !== $userId)) {
+    if(!$album || (!$isAdmin && !$album->is_public && (int) $album->author_id !== $userId)) {
         $respond(['error' => 'Альбом не найден.'], 404);
     }
     return $album;
 };
 
-$findOwnedAlbum = static function (int $albumId) use ($respond, $userId): Album {
+$findOwnedAlbum = static function (int $albumId) use ($respond, $userId, $isAdmin): Album {
     $album = Album::find($albumId);
     if(!$album) {
         $respond(['error' => 'Альбом не найден.'], 404);
     }
-    if((int) $album->author_id !== $userId) {
+    if(!$isAdmin && (int) $album->author_id !== $userId) {
         $respond(['error' => 'Недостаточно прав для этого альбома.'], 403);
     }
     return $album;
 };
 
-$serializeAlbum = static function (Album $album) use ($displayName, $userId, $respond): array {
+$serializeAlbum = static function (Album $album) use ($displayName, $userId, $isAdmin): array {
     $photoQuery = $album->photos()
         ->with('uploader:id,callsign,name')
-        ->where(static function ($visibility) use ($album, $userId): void {
+        ->orderByDesc('photos.id');
+    if(!$isAdmin) {
+        $photoQuery->where(static function ($visibility) use ($album, $userId): void {
             $visibility->where('is_public', true);
             if(!$album->is_public && (int) $album->author_id === $userId) {
                 $visibility->orWhere('uploader_id', $userId);
             }
-        })
-        ->orderByDesc('photos.id');
+        });
+    }
     $photos = $photoQuery->get();
 
     $coverPhoto = null;
@@ -82,6 +85,7 @@ $serializeAlbum = static function (Album $album) use ($displayName, $userId, $re
         'topic' => (string) $album->topic,
         'is_public' => (bool) $album->is_public,
         'is_mine' => (int) $album->author_id === $userId,
+        'can_manage' => $isAdmin || (int) $album->author_id === $userId,
         'author' => $displayName($album->author),
         'cover_id' => $coverPhoto ? (int) $coverPhoto->id : null,
         'photos' => $photos->map(static fn (Photo $photo): array => [
@@ -106,11 +110,12 @@ if($apiAction !== null) {
             $respond(['error' => 'Некорректный номер страницы.'], 400);
         }
 
-        $query = Album::query()
-            ->with(['author:id,callsign,name', 'cover', 'photos'])
-            ->where(static function ($visibility) use ($userId): void {
+        $query = Album::query()->with(['author:id,callsign,name', 'cover', 'photos']);
+        if(!$isAdmin) {
+            $query->where(static function ($visibility) use ($userId): void {
                 $visibility->where('is_public', true)->orWhere('author_id', $userId);
             });
+        }
         if($mine === '1') {
             $query->where('author_id', $userId);
         }
@@ -118,23 +123,25 @@ if($apiAction !== null) {
         $search = trim($search);
         if($search !== '') {
             $pattern = '%' . $search . '%';
-            $query->where(static function ($matching) use ($pattern, $userId): void {
+            $query->where(static function ($matching) use ($pattern, $userId, $isAdmin): void {
                 $matching->where('topic', 'like', $pattern)
                     ->orWhereHas('author', static function ($author) use ($pattern): void {
                         $author->where('callsign', 'like', $pattern)
                             ->orWhere('name', 'like', $pattern);
                     })
-                    ->orWhereHas('photos', static function ($photos) use ($pattern, $userId): void {
+                    ->orWhereHas('photos', static function ($photos) use ($pattern, $userId, $isAdmin): void {
                         $photos
-                            ->where(static function ($visibility) use ($userId): void {
-                                $visibility->where('is_public', true)
-                                    ->orWhere(static function ($ownPrivate) use ($userId): void {
-                                        $ownPrivate->where('uploader_id', $userId)
-                                            ->whereHas('albums', static function ($privateAlbums) use ($userId): void {
-                                                $privateAlbums->where('is_public', false)
-                                                    ->where('author_id', $userId);
-                                            });
-                                    });
+                            ->when(!$isAdmin, static function ($photos) use ($userId): void {
+                                $photos->where(static function ($visibility) use ($userId): void {
+                                    $visibility->where('is_public', true)
+                                        ->orWhere(static function ($ownPrivate) use ($userId): void {
+                                            $ownPrivate->where('uploader_id', $userId)
+                                                ->whereHas('albums', static function ($privateAlbums) use ($userId): void {
+                                                    $privateAlbums->where('is_public', false)
+                                                        ->where('author_id', $userId);
+                                                });
+                                        });
+                                });
                             })
                             ->where(static function ($matches) use ($pattern): void {
                                 $matches->where(static function ($captionMatches) use ($pattern): void {
@@ -158,9 +165,9 @@ if($apiAction !== null) {
         $pageSize = 24;
         $total = (clone $query)->count();
         $albums = $query->orderByDesc('id')->forPage($page, $pageSize)->get();
-        $items = $albums->map(static function (Album $album) use ($displayName, $userId): array {
+        $items = $albums->map(static function (Album $album) use ($displayName, $userId, $isAdmin): array {
             $cover = $album->cover;
-            if($cover && !$cover->is_public
+            if(!$isAdmin && $cover && !$cover->is_public
                 && ((bool) $album->is_public || (int) $album->author_id !== $userId
                     || (int) $cover->uploader_id !== $userId)) {
                 $cover = null;
@@ -170,6 +177,7 @@ if($apiAction !== null) {
                 'topic' => (string) $album->topic,
                 'is_public' => (bool) $album->is_public,
                 'is_mine' => (int) $album->author_id === $userId,
+                'can_manage' => $isAdmin || (int) $album->author_id === $userId,
                 'author' => $displayName($album->author),
                 'cover_url' => $cover ? PhotoStorage::url((int) $cover->id) : null,
                 'cover_is_video' => (bool) ($cover && $cover->is_video),

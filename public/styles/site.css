@@ -179,6 +179,30 @@
     margin: 0 0 1rem;
 }
 
+.admin-user-list {
+    max-height: 24rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.admin-user-list__item + .admin-user-list__item {
+    border-top: 1px solid #e5e7eb;
+}
+
+.admin-user-list__label {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.admin-user-list__identity {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .personal-message--error {
     color: #b91c1c;
 }
